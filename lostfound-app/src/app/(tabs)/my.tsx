@@ -4,13 +4,14 @@
 import { router, useFocusEffect } from "expo-router";
 import { useCallback, useEffect, useState } from "react";
 import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
-import { EmailVerify, LoginForm } from "@/components/auth";
+import { EmailVerify, LoginForm, PasswordField } from "@/components/auth";
 import { Button, ItemCard } from "@/components/ui";
-import { apiLinkEmail, apiMailNotify, apiPushTest, IS_MOCK } from "@/lib/api";
+import { apiChangePassword, apiLinkEmail, apiMailNotify, apiPushTest, IS_MOCK } from "@/lib/api";
 import { enablePush, pushEnabled } from "@/lib/push";
 import { localYmd, relDate, timeText } from "@/lib/format";
 import { logout, markLostFound, readAllNotices, refreshMe, useApp } from "@/lib/store";
 import { C, F } from "@/lib/theme";
+import { centered } from "@/lib/layout";
 import type { FoundItem, LostItem } from "@/lib/types";
 import { ask, notify } from "@/lib/dialog";
 
@@ -108,6 +109,53 @@ function EmailCard() {
   );
 }
 
+/* ───── 비밀번호 바꾸기 (로그인한 상태) ───── */
+function PasswordCard() {
+  const [open, setOpen] = useState(false);
+  const [cur, setCur] = useState("");
+  const [pw, setPw] = useState("");
+  const [pw2, setPw2] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState("");
+  const reset = () => (setCur(""), setPw(""), setPw2(""), setErr(""));
+  async function save() {
+    setBusy(true);
+    setErr("");
+    try {
+      await apiChangePassword({ current: cur, password: pw, password2: pw2 });
+      notify("비밀번호를 바꿨어요", "다음에 로그인할 때 새 비밀번호를 쓰세요.");
+      reset();
+      setOpen(false);
+    } catch (e) {
+      setErr((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <View style={st.pushCard}>
+      <Text style={st.pushTitle}>비밀번호</Text>
+      {!open ? (
+        <>
+          <Text style={st.pushSub}>지금 비밀번호를 알면 여기서 바로 바꿀 수 있어요. 잊어버렸으면 로그아웃한 뒤 ‘비밀번호 찾기’를 이용하세요.</Text>
+          <Button title="비밀번호 바꾸기" kind="line" onPress={() => setOpen(true)} />
+        </>
+      ) : (
+        <View style={{ gap: 10 }}>
+          <PasswordField label="지금 비밀번호" value={cur} onChangeText={setCur} placeholder="지금 쓰는 비밀번호" />
+          <PasswordField label="새 비밀번호" value={pw} onChangeText={setPw} placeholder="영어와 숫자를 섞어 8~30자" />
+          <PasswordField label="새 비밀번호 확인" value={pw2} onChangeText={setPw2} placeholder="한 번 더" returnKeyType="go" onSubmitEditing={save} />
+          {!!err && <Text style={st.error}>{err}</Text>}
+          <View style={{ flexDirection: "row", gap: 8 }}>
+            <Button title="취소" kind="line" style={{ flex: 1 }} onPress={() => (reset(), setOpen(false))} />
+            <Button title={busy ? "바꾸는 중…" : "바꾸기"} style={{ flex: 2 }} disabled={busy || !cur || pw.length < 8 || !pw2} onPress={save} />
+          </View>
+        </View>
+      )}
+    </View>
+  );
+}
+
 /* ───── 마이페이지 ───── */
 type Tab = "notice" | "lost" | "items" | "claims" | "settings";
 
@@ -182,7 +230,7 @@ function MyPage() {
         </ScrollView>
       </View>
 
-      <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 40 }}>
+      <ScrollView contentContainerStyle={[{ padding: 16, paddingBottom: 40 }, centered(820)]}>
         {/* 서버에서 못 불러왔으면 이유를 보여 준다 */}
         {!!meError && (
           <Pressable onPress={() => refreshMe()} style={st.errBox} accessibilityRole="button">
@@ -263,6 +311,7 @@ function MyPage() {
               <Text style={st.pushSub}>닉네임 {user.name} · 아이디 {user.loginId}</Text>
               <Button title="로그아웃" kind="line" onPress={() => ask("로그아웃할까요?", undefined, "로그아웃", logout)} />
             </View>
+            {!IS_MOCK && <PasswordCard />}
           </>
         )}
       </ScrollView>
@@ -358,7 +407,7 @@ const st = StyleSheet.create({
   pushTitle: { fontSize: F.md, fontWeight: "800", color: C.ink },
   pushSub: { fontSize: F.sm, color: C.sub, lineHeight: 21 },
   keywordHint: { fontSize: F.xs, color: C.sub, lineHeight: 18, marginBottom: 8 },
-  head: { backgroundColor: C.bg, paddingTop: 16, paddingBottom: 4 },
+  head: { backgroundColor: C.bg, paddingTop: 16, paddingBottom: 4, width: "100%", maxWidth: 820, alignSelf: "center" },
   summary: { flexDirection: "row", marginHorizontal: 16, marginTop: 14, borderRadius: 16, backgroundColor: C.card, borderWidth: 1, borderColor: C.line },
   stat: { flex: 1, paddingVertical: 14, paddingHorizontal: 14 },
   statCut: { borderLeftWidth: 1.5, borderLeftColor: C.line, borderStyle: "dashed" },

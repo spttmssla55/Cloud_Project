@@ -20,6 +20,7 @@ import {
   StyleSheet,
   Text,
   TextInput,
+  useWindowDimensions,
   View,
   type ScrollViewInstance,
   type TextInputInstance,
@@ -30,6 +31,7 @@ import { ItemCard, Thumb } from "@/components/ui";
 import { IS_MOCK, sendChat } from "@/lib/api";
 import { itemsChanged, refreshMe } from "@/lib/store";
 import { C, F } from "@/lib/theme";
+import { centered } from "@/lib/layout";
 import type { Analysis, BotMessage, ChatRequest, ChatState, QuickReply } from "@/lib/types";
 import { notify } from "@/lib/dialog";
 import { load as loadStored, save as saveStored } from "@/lib/storage";
@@ -57,6 +59,7 @@ const START_REPLIES: QuickReply[] = [
 export default function ChatScreen() {
   const { start } = useLocalSearchParams<{ start?: string }>();
   const insets = useSafeAreaInsets();
+  const winW = useWindowDimensions().width;
   const [lines, setLines] = useState<Line[]>([GREETING]);
   const [state, setState] = useState<ChatState>({});
   const [lastMode, setLastMode] = useState<ChatState["mode"]>(); // 끝나면 서버가 mode 를 지워서, 완료 표시용으로 기억
@@ -209,7 +212,7 @@ export default function ChatScreen() {
       <ScrollView
         ref={scrollRef}
         style={{ flex: 1 }}
-        contentContainerStyle={{ padding: 16, gap: 14 }}
+        contentContainerStyle={[{ padding: 16, gap: 14 }, centered(820)]}
         onContentSizeChange={() => scrollRef.current?.scrollToEnd({ animated: true })}
         keyboardShouldPersistTaps="handled"
       >
@@ -247,7 +250,7 @@ export default function ChatScreen() {
       )}
 
       {/* 입력창 */}
-      <View style={st.inputBox}>
+      <View style={[st.inputBox, { width: Math.min(winW - 24, 796) }]}>
         {photo && (
           <View style={st.preview}>
             <Image source={{ uri: photo.uri }} style={{ width: 56, height: 56, borderRadius: 10 }} />
@@ -530,10 +533,10 @@ const st = StyleSheet.create({
   card: { backgroundColor: C.card, borderRadius: 18, borderWidth: 1, borderColor: C.line, padding: 16 },
   small: { fontSize: F.sm, color: C.sub, fontWeight: "600" },
   warn: { marginTop: 12, backgroundColor: C.reportSoft, color: C.report, fontSize: F.sm, padding: 10, borderRadius: 10, overflow: "hidden", lineHeight: 21 },
-  quickWrap: { flexDirection: "row", flexWrap: "wrap", gap: 8, paddingHorizontal: 16, paddingBottom: 10 },
+  quickWrap: { flexDirection: "row", flexWrap: "wrap", gap: 8, paddingHorizontal: 16, paddingBottom: 10 , width: "100%", maxWidth: 820, alignSelf: "center" },
   quick: { minHeight: 42, paddingHorizontal: 16, borderRadius: 999, borderWidth: 1.5, borderColor: C.deep, backgroundColor: C.card, justifyContent: "center" },
   quickText: { color: C.ink, fontWeight: "800", fontSize: F.sm },
-  inputBox: { margin: 12, marginTop: 0, backgroundColor: C.card, borderRadius: 20, borderWidth: 1, borderColor: C.line, padding: 8 },
+  inputBox: { marginBottom: 12, alignSelf: "center", backgroundColor: C.card, borderRadius: 20, borderWidth: 1, borderColor: C.line, padding: 8 },
   preview: { flexDirection: "row", alignItems: "center", gap: 10, backgroundColor: C.bg, borderRadius: 12, padding: 6, marginBottom: 8 },
   inputRow: { flexDirection: "row", alignItems: "flex-end", gap: 6 },
   camBtn: { width: 48, height: 48, alignItems: "center", justifyContent: "center", borderRadius: 12 },

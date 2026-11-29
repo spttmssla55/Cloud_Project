@@ -5,7 +5,7 @@
 import { Linking, View, type StyleProp, type ViewStyle } from "react-native";
 import { WebView } from "react-native-webview";
 
-export type MapMessage = { type: "open"; atcId: string } | { type: "list"; keyword: string } | { type: "url"; url: string };
+export type MapMessage = { type: "open"; atcId: string } | { type: "list"; keyword: string } | { type: "url"; url: string } | { type: "pick"; lat: number; lng: number };
 
 export default function LeafletMap({ html, onMessage, style }: { html: string; onMessage?: (m: MapMessage) => void; style?: StyleProp<ViewStyle> }) {
   return (

@@ -2,7 +2,7 @@
 import { useEffect, useRef } from "react";
 import { View, type StyleProp, type ViewStyle } from "react-native";
 
-export type MapMessage = { type: "open"; atcId: string } | { type: "list"; keyword: string } | { type: "url"; url: string };
+export type MapMessage = { type: "open"; atcId: string } | { type: "list"; keyword: string } | { type: "url"; url: string } | { type: "pick"; lat: number; lng: number };
 
 export default function LeafletMap({ html, onMessage, style }: { html: string; onMessage?: (m: MapMessage) => void; style?: StyleProp<ViewStyle> }) {
   const ref = useRef<HTMLIFrameElement | null>(null);

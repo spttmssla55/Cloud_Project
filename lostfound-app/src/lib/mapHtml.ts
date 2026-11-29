@@ -8,8 +8,8 @@
  */
 import type { PathPoint } from "./types";
 
-type Common = { me?: { lat: number; lng: number } | null };
-export type BrowseOpts = Common & { api: string; center: { lat: number; lng: number }; zoom?: number; days: number; category?: string };
+type Common = { me?: { lat: number; lng: number; acc?: number } | null };
+export type BrowseOpts = Common & { api: string; center: { lat: number; lng: number }; zoom?: number; days: number; category?: string; pick?: boolean };
 export type PathOpts = Common & { points: PathPoint[]; name: string };
 
 const HEAD = `<!doctype html><html><head><meta charset="utf-8">
@@ -41,7 +41,10 @@ function kakao(n,la,ln){return "https://map.kakao.com/link/to/"+encodeURICompone
 function msg(t){var m=document.getElementById("msg");m.textContent=t||"";m.style.display=t?"block":"none"}
 var map=L.map("map",{zoomControl:true});
 L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png",{maxZoom:19,attribution:"&copy; OpenStreetMap"}).addTo(map);
-function addMe(me){if(me)L.marker([me.lat,me.lng],{icon:L.divIcon({className:"",html:'<div class="me"></div>',iconSize:[22,22]}),zIndexOffset:1000}).addTo(map).bindTooltip("내 위치")}
+function addMe(me){if(!me)return;
+  // 오차 범위(m)를 옅은 원으로: 원 안 어딘가에 내가 있다는 뜻
+  if(me.acc&&me.acc>15)L.circle([me.lat,me.lng],{radius:me.acc,color:"#1E7A4C",weight:1,fillColor:"#1E7A4C",fillOpacity:.08,interactive:false}).addTo(map);
+  L.marker([me.lat,me.lng],{icon:L.divIcon({className:"",html:'<div class="me"></div>',iconSize:[22,22]}),zIndexOffset:1000}).addTo(map).bindTooltip(me.acc?"내 위치 (오차 약 "+Math.round(me.acc)+"m)":"내 위치")}
 `;
 
 const json = (v: unknown) => JSON.stringify(v).replace(/</g, "\\u003c");
@@ -50,6 +53,8 @@ export function browseHtml(o: BrowseOpts): string {
   return `${HEAD}
 var C=${json(o)};
 map.setView([C.center.lat,C.center.lng],C.zoom||14);addMe(C.me);
+// '지도에서 직접 고르기' 모드: 지도를 누른 곳을 내 위치로
+if(C.pick){map.on("click",function(e){send({type:"pick",lat:e.latlng.lat,lng:e.latlng.lng})})}
 var layer=L.layerGroup().addTo(map),timer=null,seq=0;
 function load(){
   var b=map.getBounds(),s=++seq;

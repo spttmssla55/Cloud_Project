@@ -141,6 +141,8 @@ export const apiEmailSend = (email: string, purpose: EmailPurpose) =>
   call<{ ok: boolean; message: string }>("/auth/email/send", { method: "POST", body: JSON.stringify({ email, purpose }) });
 export const apiEmailVerify = (email: string, purpose: EmailPurpose, code: string) =>
   call<{ ok: boolean; email: string; emailToken: string; loginId?: string }>("/auth/email/verify", { method: "POST", body: JSON.stringify({ email, purpose, code }) });
+export const apiChangePassword = (b: { current: string; password: string; password2: string }) =>
+  call<{ ok: boolean }>("/auth/change-password", { method: "POST", body: JSON.stringify(b) });
 export const apiLinkEmail = (emailToken: string) => call<{ ok: boolean; email: string }>("/auth/email/link", { method: "POST", body: JSON.stringify({ emailToken }) });
 export const apiMailNotify = (on: boolean) => call<{ ok: boolean; mailNotify: boolean }>("/auth/email/notify", { method: "POST", body: JSON.stringify({ on }) });
 export const apiResetPassword = (b: { loginId: string; answer: string; password: string; password2: string } | { emailToken: string; password: string; password2: string }) =>

@@ -10,6 +10,7 @@ import { EmailVerify, Field, LinkRow, st } from "@/components/auth";
 import { Button } from "@/components/ui";
 import { apiFindId, apiQuestion, IS_MOCK } from "@/lib/api";
 import { C } from "@/lib/theme";
+import { centered } from "@/lib/layout";
 
 function QuestionFindId() {
   const [nickname, setNickname] = useState("");
@@ -78,7 +79,7 @@ export default function FindIdScreen() {
   const [old, setOld] = useState(false);
   const [found, setFound] = useState<{ email: string; loginId: string } | null>(null);
   return (
-    <ScrollView style={{ backgroundColor: C.bg }} contentContainerStyle={{ padding: 20, paddingBottom: 40 }} keyboardShouldPersistTaps="handled">
+    <ScrollView style={{ backgroundColor: C.bg }} contentContainerStyle={[{ padding: 20, paddingBottom: 40 }, centered(520)]} keyboardShouldPersistTaps="handled">
       <Text style={st.h1}>아이디 찾기</Text>
       {old ? (
         <QuestionFindId />

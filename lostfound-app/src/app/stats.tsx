@@ -9,6 +9,7 @@ import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from
 import { Chip } from "@/components/ui";
 import { apiInsights } from "@/lib/api";
 import { C, F } from "@/lib/theme";
+import { centered } from "@/lib/layout";
 import type { Insights } from "@/lib/types";
 
 const RANGES = [7, 30, 90];
@@ -25,7 +26,7 @@ export default function StatsScreen() {
   }, [days]);
 
   return (
-    <ScrollView style={{ backgroundColor: C.bg }} contentContainerStyle={{ padding: 16, paddingBottom: 40, gap: 14 }}>
+    <ScrollView style={{ backgroundColor: C.bg }} contentContainerStyle={[{ padding: 16, paddingBottom: 40, gap: 14 }, centered(900)]}>
       <View style={{ flexDirection: "row", gap: 8 }}>
         {RANGES.map((d) => (
           <Chip key={d} label={`최근 ${d}일`} on={days === d} onPress={() => setDays(d)} />

@@ -11,6 +11,7 @@ import { Button } from "@/components/ui";
 import { apiEmailSend, apiEmailVerify, IS_MOCK, type EmailPurpose } from "@/lib/api";
 import { login } from "@/lib/store";
 import { C, F } from "@/lib/theme";
+import { centered } from "@/lib/layout";
 
 type Tone = "info" | "ok" | "error";
 
@@ -193,7 +194,7 @@ export function LoginForm({ onDone }: { onDone?: () => void }) {
   }
 
   return (
-    <ScrollView style={{ backgroundColor: C.bg }} contentContainerStyle={{ padding: 20, paddingBottom: 40 }} keyboardShouldPersistTaps="handled">
+    <ScrollView style={{ backgroundColor: C.bg }} contentContainerStyle={[{ padding: 20, paddingBottom: 40 }, centered(520)]} keyboardShouldPersistTaps="handled">
       <Text style={st.h1}>로그인</Text>
       <Text style={st.lead}>로그인하면 잃어버린 물건을 등록해 두고, 비슷한 물건이 들어오면 알림을 받을 수 있어요.</Text>
 

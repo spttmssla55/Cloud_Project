@@ -12,6 +12,7 @@ import { ask, notify } from "@/lib/dialog";
 import { timeText } from "@/lib/format";
 import { useApp } from "@/lib/store";
 import { C, F } from "@/lib/theme";
+import { centered } from "@/lib/layout";
 import type { AdminItemRow, AdminLog, AdminReport, AdminStats, AdminUser, Claim } from "@/lib/types";
 
 type Tab = "home" | "claims" | "items" | "reports" | "users" | "log";
@@ -73,7 +74,7 @@ export default function AdminScreen() {
 /* ───── 공통 ───── */
 function Page({ loading, reload, children }: { loading: boolean; reload: () => void; children: React.ReactNode }) {
   return (
-    <ScrollView contentContainerStyle={{ padding: 16, gap: 10, paddingBottom: 40 }} refreshControl={<RefreshControl refreshing={loading} onRefresh={reload} />}>
+    <ScrollView contentContainerStyle={[{ padding: 16, gap: 10, paddingBottom: 40 }, centered(1100)]} refreshControl={<RefreshControl refreshing={loading} onRefresh={reload} />}>
       {children}
     </ScrollView>
   );

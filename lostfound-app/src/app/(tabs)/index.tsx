@@ -5,11 +5,12 @@
  */
 import { router, useFocusEffect } from "expo-router";
 import { useCallback, useState } from "react";
-import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+import { Pressable, ScrollView, StyleSheet, Text, TextInput, useWindowDimensions, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Icon, type IconName } from "@/components/Icon";
 import { ItemCard, ProductCard } from "@/components/ui";
 import { getStats, IS_MOCK, listItems } from "@/lib/api";
+import { centered, useWide } from "@/lib/layout";
 import { SITE_NAME } from "@/lib/site";
 import { refreshMe, useApp } from "@/lib/store";
 import { C, F } from "@/lib/theme";
@@ -19,6 +20,11 @@ const fmt = (n?: number) => (n == null ? "–" : n.toLocaleString("ko-KR"));
 
 export default function HomeScreen() {
   const top = useSafeAreaInsets().top;
+  const wide = useWide();
+  const { width } = useWindowDimensions();
+  // PC 웹 오른쪽 칸의 사진 카드 크기 (한 줄에 4개)
+  const rightW = Math.min(width - 232, 1240) - 80 - 380 - 40;
+  const cardW = Math.max(120, Math.floor((rightW - 3 * 14) / 4));
   const [stats, setStats] = useState<Stats | null>(null);
   const [recent, setRecent] = useState<FoundItem[] | null>(null);
   const [soon, setSoon] = useState<FoundItem[]>([]);
@@ -30,10 +36,10 @@ export default function HomeScreen() {
   useFocusEffect(
     useCallback(() => {
       getStats().then(setStats).catch(() => setStats(null));
-      listItems({ photo: 1, size: 5 }).then((r) => setRecent(r.items)).catch(() => setRecent([]));
+      listItems({ photo: 1, size: wide ? 8 : 5 }).then((r) => setRecent(r.items)).catch(() => setRecent([]));
       listItems({ soon: 1, sort: "deadline", size: 8 }).then((r) => setSoon(r.items)).catch(() => setSoon([]));
       refreshMe(); // 새 알림 확인
-    }, [version]),
+    }, [version, wide]),
   );
 
   const search = () => {
@@ -41,9 +47,8 @@ export default function HomeScreen() {
     router.push({ pathname: "/items", params: { keyword: k, t: String(Date.now()) } });
   };
 
-  return (
-    <ScrollView style={{ backgroundColor: C.bg }} contentContainerStyle={{ paddingHorizontal: 20, paddingTop: top + 14, paddingBottom: 40 }} keyboardShouldPersistTaps="handled">
-      {/* 이름 */}
+  const header = (
+    <>
       <View style={st.brandRow}>
         <View style={st.logo}>
           <View style={st.logoHole} />
@@ -65,7 +70,16 @@ export default function HomeScreen() {
         </Pressable>
       </View>
       {user && <Text style={st.hello}>{user.name}님, 반가워요.</Text>}
-
+    </>
+  );
+  const page = (
+    <>
+      {/* 맨 위: 휴대폰은 로고 + 이름, PC 웹은 왼쪽 메뉴에 로고가 있으니 인사만 */}
+      {wide ? <Text style={st.wideTitle}>{user ? `${user.name}님, 반가워요` : "잃어버린 물건, 사진 한 장과 한마디로"}</Text> : header}
+    </>
+  );
+  const leftCol = (
+    <>
       {/* 검색 */}
       <View style={st.search}>
         <Icon name="search" size={20} color={C.sub} />
@@ -119,6 +133,10 @@ export default function HomeScreen() {
         <LinkRow icon="chart" title="분실 통계" sub="많이 잃어버리는 물건·장소" onPress={() => router.push("/stats")} />
       </View>
 
+    </>
+  );
+  const rightCol = (
+    <>
       {/* 보관 기한이 곧 끝나는 물건 (경찰서·기관: 습득일 + 6개월) */}
       {soon.length > 0 && (
         <View style={{ marginTop: 28 }}>
@@ -131,11 +149,19 @@ export default function HomeScreen() {
             </Pressable>
           </View>
           <Text style={st.secSub}>기한이 지나면 주인이 찾아갈 수 없어요. 내 물건인지 한 번 봐 주세요.</Text>
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginHorizontal: -20 }} contentContainerStyle={{ paddingHorizontal: 20, gap: 12 }}>
-            {soon.map((it) => (
-              <ProductCard key={it.atcId} item={it} width={150} />
-            ))}
-          </ScrollView>
+          {wide ? (
+            <View style={st.grid}>
+              {soon.slice(0, 8).map((it) => (
+                <ProductCard key={it.atcId} item={it} width={cardW} />
+              ))}
+            </View>
+          ) : (
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginHorizontal: -20 }} contentContainerStyle={{ paddingHorizontal: 20, gap: 12 }}>
+              {soon.map((it) => (
+                <ProductCard key={it.atcId} item={it} width={150} />
+              ))}
+            </ScrollView>
+          )}
         </View>
       )}
 
@@ -148,10 +174,35 @@ export default function HomeScreen() {
               <Text style={st.more}>전체 보기</Text>
             </Pressable>
           </View>
-          <View style={{ gap: 10 }}>
-            {recent ? recent.map((it) => <ItemCard key={it.atcId} item={it} />) : [0, 1, 2].map((i) => <View key={i} style={st.skeleton} />)}
-          </View>
+          {wide ? (
+            <View style={st.grid}>
+              {(recent ?? []).map((it) => (
+                <ProductCard key={it.atcId} item={it} width={cardW} />
+              ))}
+            </View>
+          ) : (
+            <View style={{ gap: 10 }}>
+              {recent ? recent.map((it) => <ItemCard key={it.atcId} item={it} />) : [0, 1, 2].map((i) => <View key={i} style={st.skeleton} />)}
+            </View>
+          )}
         </View>
+      )}
+    </>
+  );
+
+  return (
+    <ScrollView style={{ backgroundColor: C.bg }} contentContainerStyle={[{ paddingHorizontal: wide ? 40 : 20, paddingTop: wide ? 36 : top + 14, paddingBottom: 40 }, wide && centered(1240)]} keyboardShouldPersistTaps="handled">
+      {page}
+      {wide ? (
+        <View style={st.cols}>
+          <View style={st.colLeft}>{leftCol}</View>
+          <View style={st.colRight}>{rightCol}</View>
+        </View>
+      ) : (
+        <>
+          {leftCol}
+          {rightCol}
+        </>
       )}
     </ScrollView>
   );
@@ -183,6 +234,11 @@ function LinkRow({ icon, title, sub, onPress }: { icon: IconName; title: string;
 }
 
 const st = StyleSheet.create({
+  wideTitle: { fontSize: 30, fontWeight: "900", color: C.ink, letterSpacing: -0.8, marginBottom: 8 },
+  cols: { flexDirection: "row", gap: 40, alignItems: "flex-start" },
+  colLeft: { width: 380 },
+  colRight: { flex: 1, minWidth: 0, marginTop: -28 },
+  grid: { flexDirection: "row", flexWrap: "wrap", gap: 14, rowGap: 22 },
   brandRow: { flexDirection: "row", alignItems: "center", gap: 9 },
   logo: { width: 24, height: 24, borderRadius: 7, backgroundColor: C.brand, justifyContent: "center", paddingLeft: 5 },
   logoHole: { width: 7, height: 7, borderRadius: 4, backgroundColor: C.bg },

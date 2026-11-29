@@ -16,6 +16,7 @@ import { ddayText, deadlineOf, directionsUrl, OFFICE_HOURS, relDate, tagNo, time
 import { pathHtml } from "@/lib/mapHtml";
 import { itemsChanged, useApp } from "@/lib/store";
 import { C, F, MONO } from "@/lib/theme";
+import { centered, useWide } from "@/lib/layout";
 import type { FoundItemDetail } from "@/lib/types";
 import { notify } from "@/lib/dialog";
 
@@ -33,6 +34,7 @@ export default function ItemScreen() {
       .catch(() => setItem(null));
   // 로그인 정보가 늦게 복원돼도(링크로 바로 들어온 경우) 다시 불러서 '올린 사람/주인' 화면이 맞게 보이도록
   const userId = useApp((s) => s.user?.id);
+  const wide = useWide();
   useEffect(() => {
     load();
   }, [id, sn, userId]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -86,11 +88,8 @@ export default function ItemScreen() {
     report("moved", { place, ...coords });
   }
 
-  return (
-    <ScrollView style={{ backgroundColor: C.bg }} contentContainerStyle={{ padding: 16, paddingBottom: 40 }}>
-      <View style={{ marginHorizontal: -16, marginTop: -16 }}>
-        <Thumb item={item} size="full" />
-      </View>
+  const summary = (
+    <>
 
       <View style={st.head}>
         <Text style={st.h1}>{item.fdPrdtNm}</Text>
@@ -106,18 +105,23 @@ export default function ItemScreen() {
       {/* 보관 기한이 30일 안으로 남았으면 제목 바로 아래에 크게 */}
       {urgency(item) && <DeadlineLine urg={urgency(item)!} />}
 
+    </>
+  );
+  const details = (
+    <>
       {/* 가장 중요한 정보 (사용자 제보는 주인 확인 전엔 대략 위치만) */}
       {isUser && !item.canSeeLocation ? <LockedNote item={item} /> : <View style={st.where}>
         <Text style={st.labelInv}>{isUser ? "지금 물건이 있는 곳" : "보관 장소"}</Text>
         <Text style={st.whereText}>{isUser ? item.currentPlace : item.depPlace}</Text>
         {!isUser && <Text style={st.hours}>{OFFICE_HOURS}</Text>}
         <View style={{ flexDirection: "row", gap: 8, marginTop: 14 }}>
-          {!isUser && item.tel ? (
-            <Button title="전화하기" style={{ flex: 1 }} onPress={() => Linking.openURL(`tel:${item.tel}`)} />
-          ) : null}
+          {!isUser && (
+            // 보관 기관 번호가 아직 없으면 경찰 민원콜센터(182, 유실물 문의 가능)로
+            <Button title={item.tel ? "전화하기" : "182 전화 문의"} style={{ flex: 1 }} onPress={() => Linking.openURL(`tel:${item.tel || "182"}`)} />
+          )}
           <Button title="길찾기" kind="line" style={[{ flex: 1, borderColor: "#fff" }]} textColor="#fff" onPress={() => Linking.openURL(goUrl)} />
         </View>
-        {!isUser && item.tel ? <Text style={[st.hours, MONO]}>{item.tel}</Text> : null}
+        {!isUser && <Text style={[st.hours, MONO]}>{item.tel || "보관 기관 번호가 아직 없어요 · 182 경찰 민원콜센터에서 유실물 문의를 받아요"}</Text>}
       </View>}
 
       {/* 주인 찾기는 위치 바로 아래 (가장 먼저 할 일): 올린 사람에게는 들어온 요청, 그 밖의 사람에게는 [제 물건이에요] */}
@@ -229,6 +233,31 @@ export default function ItemScreen() {
         </View>
       ) : null}
       <ReportBox item={item} />
+    </>
+  );
+
+  return (
+    <ScrollView style={{ backgroundColor: C.bg }} contentContainerStyle={[{ padding: wide ? 32 : 16, paddingBottom: 40 }, centered(1120)]}>
+      {wide ? (
+        // PC 웹: 왼쪽에 사진·이름, 오른쪽에 위치·주인 찾기·정보
+        <View style={{ flexDirection: "row", gap: 36, alignItems: "flex-start" }}>
+          <View style={{ width: 420 }}>
+            <View style={{ borderRadius: 16, overflow: "hidden", borderWidth: 1, borderColor: C.line }}>
+              <Thumb item={item} size="full" />
+            </View>
+            {summary}
+          </View>
+          <View style={{ flex: 1, minWidth: 0, marginTop: -16 }}>{details}</View>
+        </View>
+      ) : (
+        <>
+          <View style={{ marginHorizontal: -16, marginTop: -16 }}>
+            <Thumb item={item} size="full" />
+          </View>
+          {summary}
+          {details}
+        </>
+      )}
     </ScrollView>
   );
 }

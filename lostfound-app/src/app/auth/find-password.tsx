@@ -11,6 +11,7 @@ import { EmailVerify, Field, PasswordField, st } from "@/components/auth";
 import { Button } from "@/components/ui";
 import { apiQuestion, apiResetPassword, IS_MOCK } from "@/lib/api";
 import { C } from "@/lib/theme";
+import { centered } from "@/lib/layout";
 
 function QuestionFindPassword() {
   const [loginId, setLoginId] = useState("");
@@ -157,7 +158,7 @@ function EmailFindPassword() {
 export default function FindPasswordScreen() {
   const [old, setOld] = useState(false);
   return (
-    <ScrollView style={{ backgroundColor: C.bg }} contentContainerStyle={{ padding: 20, paddingBottom: 40 }} keyboardShouldPersistTaps="handled">
+    <ScrollView style={{ backgroundColor: C.bg }} contentContainerStyle={[{ padding: 20, paddingBottom: 40 }, centered(520)]} keyboardShouldPersistTaps="handled">
       <Text style={st.h1}>비밀번호 찾기</Text>
       {old ? <QuestionFindPassword /> : <EmailFindPassword />}
       <Pressable onPress={() => setOld(!old)} hitSlop={8} style={{ marginTop: 16, alignSelf: "center" }} accessibilityRole="link">

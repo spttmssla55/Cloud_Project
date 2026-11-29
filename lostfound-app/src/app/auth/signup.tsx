@@ -11,6 +11,7 @@ import { Button } from "@/components/ui";
 import { apiCheck, IS_MOCK } from "@/lib/api";
 import { signup } from "@/lib/store";
 import { C } from "@/lib/theme";
+import { centered } from "@/lib/layout";
 
 const ID_RE = /^[a-z0-9_]{4,20}$/;
 const NICK_RE = /^[가-힣A-Za-z0-9_]{2,10}$/;
@@ -67,7 +68,7 @@ export default function SignupScreen() {
     rule ? { note: rule, tone: "error" as const } : c.state !== "none" ? { note: c.msg, tone: c.state === "ok" ? ("ok" as const) : ("error" as const) } : { note: fallback, tone: "info" as const };
 
   return (
-    <ScrollView style={{ backgroundColor: C.bg }} contentContainerStyle={{ padding: 20, paddingBottom: 48 }} keyboardShouldPersistTaps="handled">
+    <ScrollView style={{ backgroundColor: C.bg }} contentContainerStyle={[{ padding: 20, paddingBottom: 48 }, centered(520)]} keyboardShouldPersistTaps="handled">
       <Text style={st.h1}>회원가입</Text>
       <Text style={st.lead}>가입하면 잃어버린 물건을 등록하고, 비슷한 물건이 들어올 때 알림을 받을 수 있어요.</Text>
 
