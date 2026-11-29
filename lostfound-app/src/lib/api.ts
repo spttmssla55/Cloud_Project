@@ -29,6 +29,23 @@ export const setToken = (t: string | null) => {
   token = t;
 };
 
+/** 같은 목록·숫자를 짧은 시간에 또 부르면 저장해 둔 결과를 쓴다 (탭을 오갈 때마다 서버에 다시 묻지 않게 → Lambda·DB 호출 절약)
+ *  새 물건을 등록하면 clearApiCache() 로 비운다 */
+const CACHE_MS = 60_000;
+const cache = new Map<string, { at: number; data: Promise<unknown> }>();
+export const clearApiCache = () => cache.clear();
+function cachedGet<T>(path: string): Promise<T> {
+  const hit = cache.get(path);
+  if (hit && Date.now() - hit.at < CACHE_MS) return hit.data as Promise<T>;
+  const data = call<T>(path).catch((e) => {
+    cache.delete(path); // 실패한 건 저장하지 않음
+    throw e;
+  });
+  cache.set(path, { at: Date.now(), data });
+  if (cache.size > 50) cache.delete(cache.keys().next().value as string);
+  return data;
+}
+
 async function call<T>(path: string, init?: RequestInit): Promise<T> {
   let res: Response;
   try {
@@ -81,7 +98,7 @@ export async function listItems(q: ListQuery = {}): Promise<ListPage> {
     .filter(([k, v]) => v !== undefined && v !== "" && !(k === "source" && v === "all"))
     .map(([k, v]) => `${k}=${encodeURIComponent(String(v))}`)
     .join("&");
-  return call<ListPage>(`/items?${params}`);
+  return cachedGet<ListPage>(`/items?${params}`);
 }
 
 /** 홈 화면 숫자: 보관 중인 습득물 수, 오늘 들어온 수 */
@@ -91,7 +108,7 @@ export async function getStats(): Promise<Stats> {
     const live = MOCK_ITEMS.filter((it) => it.status === "보관중" || it.status === "현장에 있음");
     return { total: live.length, today: MOCK_ITEMS.filter((it) => it.fdYmd === today).length };
   }
-  return call<Stats>("/stats");
+  return cachedGet<Stats>("/stats");
 }
 
 export async function getItem(atcId: string, fdSn: string): Promise<FoundItemDetail | null> {
@@ -113,7 +130,6 @@ export const apiSignup = (f: SignupForm) => call<{ token: string; user: User }>(
 /** 중복 확인: { loginId } 또는 { nickname } */
 export const apiCheck = (q: { loginId: string } | { nickname: string }) =>
   call<{ available: boolean; message: string }>("/auth/check", { method: "POST", body: JSON.stringify(q) });
-export const apiQuestions = () => call<{ questions: string[] }>("/auth/questions", { method: "POST", body: "{}" });
 /** 찾기 1단계: 닉네임(아이디 찾기) 또는 아이디(비밀번호 찾기) → 가입 때 고른 질문 */
 export const apiQuestion = (q: { nickname: string } | { loginId: string }) =>
   call<{ question: string }>("/auth/question", { method: "POST", body: JSON.stringify(q) });
@@ -137,11 +153,6 @@ export const apiReportItem = (id: string, kind: "here" | "gone" | "mine" | "move
 /** [제 물건이에요] → AI 본인 확인. 1차 {id, answer}, AI 가 질문하면 2차 {ticket, answer2} */
 export const apiClaim = (b: { id: string; answer: string } | { ticket: string; answer2: string } | { id: string; picked?: boolean }) =>
   call<ClaimResult>("/items/claim", { method: "POST", body: JSON.stringify(b) });
-/** 지도: 보이는 범위의 습득물 (같은 자리는 하나로 묶음) */
-export const apiMap = (b: { south: number; west: number; north: number; east: number; days?: number; category?: string; keyword?: string }) =>
-  call<{ places: MapPlace[] }>(
-    "/items/map?" + Object.entries(b).filter(([, v]) => v !== undefined && v !== "").map(([k, v]) => `${k}=${encodeURIComponent(String(v))}`).join("&"),
-  );
 export const API_BASE = API;
 /** 통계 (누구나) */
 export const apiInsights = (days = 30) => call<Insights>(`/stats/insights?days=${days}`);
@@ -173,9 +184,6 @@ export const admin = {
   undo: (id: number) => post<{ ok: boolean; logId: number }>("/admin/log/undo", { id }),
   sync: () => post<{ ok: boolean; message: string }>("/admin/sync", {}),
 };
-export const apiReopenClaim = (id: string) => call<{ ok: boolean }>("/admin/claims/reopen", { method: "POST", body: JSON.stringify({ id }) });
 /** 운영자 페이지 */
 export const apiAdminClaims = () => call<{ waiting: Claim[]; done: Claim[] }>("/admin/claims");
-export const apiResolveClaim = (id: string, result: "found" | "notfound") =>
-  call<{ ok: boolean; status: string }>("/admin/claims/resolve", { method: "POST", body: JSON.stringify({ id, result }) });
 export const apiLostFound = (id: string) => call<{ ok: boolean }>("/lost/found", { method: "POST", body: JSON.stringify({ id }) });

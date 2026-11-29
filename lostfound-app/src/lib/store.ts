@@ -5,7 +5,7 @@
  * 목업 모드: 앱을 끄면 사라지는 메모리 저장 (mock-chat.ts 가 addFoundItem / addLost 를 부른다).
  */
 import { useSyncExternalStore } from "react";
-import { apiLogin, apiSignup, apiLostFound, apiMe, apiReadNotices, IS_MOCK, setToken } from "./api";
+import { apiLogin, apiSignup, apiLostFound, apiMe, apiReadNotices, clearApiCache, IS_MOCK, setToken } from "./api";
 import { MOCK_ITEMS } from "./mock-data";
 import { loadSession, saveSession } from "./session";
 import type { FoundItem, LostItem, Notice, SignupForm, User, MyClaimRow } from "./types";
@@ -87,7 +87,8 @@ export async function refreshMe() {
   if (IS_MOCK || !state.user) return;
   try {
     const me = await apiMe();
-    set({ user: me.user, myItems: me.myItems, lost: me.lost, notices: me.notices, claims: me.claims ?? [], version: state.version + 1, meError: "" });
+    // 내 정보만 새로 받는다. version 은 올리지 않는다 (올리면 홈·목록이 같은 요청을 한 번 더 보냄)
+    set({ user: me.user, myItems: me.myItems, lost: me.lost, notices: me.notices, claims: me.claims ?? [], meError: "" });
   } catch (e) {
     const msg = String((e as Error).message);
     if (msg.includes("로그인이 필요")) return logout(); // 토큰이 만료·위조
@@ -114,6 +115,12 @@ export async function readAllNotices() {
 /* ───── 아래는 목업 모드 전용 (실제로는 서버의 chat.py · matching.py 가 한다) ───── */
 
 /** 습득물 등록 → 잃어버린 물건과 비교해서 알림 */
+/** 습득물이 새로 생기거나 바뀌었을 때: 저장해 둔 목록을 비우고 홈·목록이 다시 불러오게 */
+export function itemsChanged() {
+  clearApiCache();
+  set({ version: state.version + 1 });
+}
+
 export function addFoundItem(item: FoundItem) {
   MOCK_ITEMS.unshift({
     ...item,
@@ -132,6 +139,7 @@ export function addFoundItem(item: FoundItem) {
     });
     return { ...l, matchIds: [item.atcId, ...l.matchIds], matches: [item, ...(l.matches ?? [])] };
   });
+  clearApiCache(); // 새 물건이 생겼으니 홈 숫자·목록은 저장해 둔 것 말고 새로
   set({ myItems: state.user ? [item, ...state.myItems] : state.myItems, lost, notices, version: state.version + 1 });
 }
 

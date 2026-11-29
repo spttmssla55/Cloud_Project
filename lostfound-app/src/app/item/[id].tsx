@@ -14,7 +14,7 @@ import { Button, DeadlineLine, SourceBadge, StatusBadge, Thumb } from "@/compone
 import { apiReportItem, getItem, IS_MOCK } from "@/lib/api";
 import { ddayText, deadlineOf, directionsUrl, OFFICE_HOURS, relDate, tagNo, timeText, urgency } from "@/lib/format";
 import { pathHtml } from "@/lib/mapHtml";
-import { useApp } from "@/lib/store";
+import { itemsChanged, useApp } from "@/lib/store";
 import { C, F, MONO } from "@/lib/theme";
 import type { FoundItemDetail } from "@/lib/types";
 import { notify } from "@/lib/dialog";
@@ -59,6 +59,7 @@ export default function ItemScreen() {
       setPanel("");
       setMovePlace("");
       load(); // 상태·이동 기록·지도 새로 고침
+      itemsChanged(); // 목록에 보이는 상태도 새로
     } catch (e) {
       notify("보내지 못했어요", (e as Error).message);
     } finally {

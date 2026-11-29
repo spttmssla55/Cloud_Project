@@ -184,4 +184,3 @@ export const MOCK_ITEMS: FoundItemDetail[] = [
 ];
 
 /** 화면 필터에 쓰는 대분류 (API 의 물품분류명 앞부분) */
-export const CATEGORIES = ["지갑", "휴대폰", "전자기기", "카드", "증명서", "가방", "우산"];

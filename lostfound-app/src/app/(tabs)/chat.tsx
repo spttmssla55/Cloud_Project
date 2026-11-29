@@ -28,7 +28,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Icon } from "@/components/Icon";
 import { ItemCard, Thumb } from "@/components/ui";
 import { IS_MOCK, sendChat } from "@/lib/api";
-import { refreshMe } from "@/lib/store";
+import { itemsChanged, refreshMe } from "@/lib/store";
 import { C, F } from "@/lib/theme";
 import type { Analysis, BotMessage, ChatRequest, ChatState, QuickReply } from "@/lib/types";
 import { notify } from "@/lib/dialog";
@@ -124,7 +124,7 @@ export default function ChatScreen() {
       if (r.state.mode) setLastMode(r.state.mode);
       setLines((l) => [...l, ...r.messages.map((msg) => ({ who: "bot" as const, msg }))]);
       setQuick(r.quickReplies ?? []);
-      if (r.state.step === "done") refreshMe(); // 등록·저장이 끝나면 마이페이지·알림 새로 고침
+      if (r.state.step === "done") (itemsChanged(), refreshMe()); // 등록·저장이 끝나면 목록·마이페이지·알림 새로 고침
     } catch (e) {
       setLines((l) => [...l, { who: "bot", msg: { type: "text", text: (e as Error).message } }]);
     } finally {
@@ -141,9 +141,10 @@ export default function ChatScreen() {
       const r = camera ? await ImagePicker.launchCameraAsync(opts) : await ImagePicker.launchImageLibraryAsync(opts);
       if (r.canceled) return;
       const a = r.assets[0];
-      // 긴 변 1280px · JPEG 70% 로 줄여서 보낸다 (업로드 빠르게, S3·Bedrock 비용 절약, 분석에는 충분)
+      // 긴 변 1024px · JPEG 70% 로 줄여서 보낸다 (업로드 빠르게, S3·Bedrock 비용 절약, 분석에는 충분)
       const ctx = ImageManipulator.manipulate(a.uri);
-      if (Math.max(a.width, a.height) > 1280) ctx.resize(a.width >= a.height ? { width: 1280 } : { height: 1280 });
+      // 1024px 면 사진 알아보기엔 충분하고, AI 에 보내는 이미지 토큰이 1280px 보다 약 35% 적다 (비용)
+      if (Math.max(a.width, a.height) > 1024) ctx.resize(a.width >= a.height ? { width: 1024 } : { height: 1024 });
       const small = await (await ctx.renderAsync()).saveAsync({ compress: 0.7, format: SaveFormat.JPEG, base64: true });
       setPhoto({ name: "photo.jpg", uri: small.uri, base64: small.base64 ?? undefined });
     };

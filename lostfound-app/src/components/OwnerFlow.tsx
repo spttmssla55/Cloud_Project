@@ -14,7 +14,7 @@
  */
 import { router } from "expo-router";
 import { useState } from "react";
-import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
+import { Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 import { Icon } from "@/components/Icon";
 import { Button } from "@/components/ui";
 import { apiClaim, apiClaimAction, apiReportAbuse, IS_MOCK, type ReportReason } from "@/lib/api";
@@ -315,7 +315,6 @@ function Box({ tone, title, text, step, children }: { tone: "ok" | "no" | "wait"
   );
 }
 
-export const Loading = () => <ActivityIndicator color={C.brand} />;
 
 const s = StyleSheet.create({
   panel: { gap: 10, padding: 16, borderRadius: 16, backgroundColor: C.card, borderWidth: 1, borderColor: C.line },
