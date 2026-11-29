@@ -50,7 +50,7 @@ export function setupPwa() {
   link.rel = "manifest";
   link.href = "/manifest.json";
   document.head.appendChild(link);
-  for (const [name, content] of [["apple-mobile-web-app-capable", "yes"], ["mobile-web-app-capable", "yes"], ["apple-mobile-web-app-title", "다시찾기"], ["theme-color", "#F3F0E8"]]) {
+  for (const [name, content] of [["apple-mobile-web-app-capable", "yes"], ["mobile-web-app-capable", "yes"], ["apple-mobile-web-app-title", "다시찾기"], ["theme-color", "#FFFFFF"]]) {
     const m = document.createElement("meta");
     m.name = name;
     m.content = content;

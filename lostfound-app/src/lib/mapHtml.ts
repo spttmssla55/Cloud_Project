@@ -25,7 +25,7 @@ const HEAD = `<!doctype html><html><head><meta charset="utf-8">
   .pop h4{margin:0 0 4px;font-size:15px}.pop .sub{color:#6B675B;font-size:12px;margin-bottom:6px}
   .pop a{display:block;padding:6px 0;border-top:1px solid #eee;color:#1F3A5F;text-decoration:none;font-size:14px}
   .pop a b{color:#1F3A5F}.pop .btns{display:flex;gap:6px;margin-top:8px}
-  .pop button{flex:1;border:0;border-radius:8px;padding:8px 6px;font-weight:700;font-size:13px;background:#F3F0E8;color:#1F3A5F}
+  .pop button{flex:1;border:0;border-radius:8px;padding:8px 6px;font-weight:700;font-size:13px;background:#F3F1EC;color:#1F3A5F}
   .pop button.go{background:#1F3A5F;color:#fff}
   #msg{position:absolute;z-index:999;left:50%;top:10px;transform:translateX(-50%);background:rgba(22,24,29,.85);color:#fff;
        padding:7px 12px;border-radius:999px;font-size:13px;display:none;white-space:nowrap}

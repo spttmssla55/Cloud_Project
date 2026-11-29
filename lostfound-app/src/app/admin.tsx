@@ -180,19 +180,77 @@ function ClaimsTab() {
         </View>
       ))}
       <Text style={[st.h2, { marginTop: 12 }]}>최근 처리</Text>
-      {data.done.map((c) => (
-        <View key={c.id} style={st.card}>
-          <ClaimHead c={c} />
-          <Text style={st.small}>
-            {c.status === "찾음" ? `전달 완료${c.handedBy ? ` (${({ finder: "주운 분 코드 확인", owner: "주인이 받음", admin: "운영자" } as Record<string, string>)[c.handedBy] ?? c.handedBy})` : ""}` : "확인 안 됨"} ·{" "}
-            {c.resolvedAt ? timeText(c.resolvedAt) : ""}
-          </Text>
-          <View style={st.actions}>
-            <Mini title="다시 진행" onPress={() => act(c, "reopen", "다시 진행 중으로 돌릴까요?")} />
-          </View>
-        </View>
+      {data.done.length === 0 && <Empty text="처리한 요청이 없어요." />}
+      {groupByItem(data.done).map((g) => (
+        <DoneGroup key={g[0].item.atcId} claims={g} onReopen={(c) => act(c, "reopen", "다시 진행 중으로 돌릴까요?")} />
       ))}
     </Page>
+  );
+}
+
+/** 같은 물건에 대한 요청끼리 묶기 (최신 요청이 먼저) */
+function groupByItem(list: Claim[]): Claim[][] {
+  const m = new Map<string, Claim[]>();
+  for (const c of list) {
+    const k = c.item.atcId;
+    if (!m.has(k)) m.set(k, []);
+    m.get(k)!.push(c);
+  }
+  return [...m.values()];
+}
+
+const doneText = (c: Claim) =>
+  c.status === "찾음"
+    ? `전달 완료${c.handedBy ? ` (${({ finder: "주운 분 코드 확인", owner: "주인이 받음", admin: "운영자" } as Record<string, string>)[c.handedBy] ?? c.handedBy})` : ""}`
+    : "확인 안 됨";
+
+/** 최근 처리: 한 줄(물건 이름 · 몇 건 · 보기 · 다시 진행) → [보기]를 누르면 요청마다 자세히 */
+function DoneGroup({ claims, onReopen }: { claims: Claim[]; onReopen: (c: Claim) => void }) {
+  const [open, setOpen] = useState(false);
+  const last = claims[0];
+  const title = `${last.item.clrNm ?? ""} ${last.item.fdPrdtNm}`.trim();
+  return (
+    <View style={st.card}>
+      <View style={st.groupRow}>
+        <View style={{ flex: 1, minWidth: 0 }}>
+          <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+            <Text style={[st.cardTitle, { flexShrink: 1 }]} numberOfLines={1}>{title}</Text>
+            {claims.length > 1 && (
+              <View style={st.countBadge} accessibilityLabel={`요청 ${claims.length}건`}>
+                <Text style={st.countText}>{claims.length}</Text>
+              </View>
+            )}
+          </View>
+          <Text style={st.small}>
+            {doneText(last)} · {last.resolvedAt ? timeText(last.resolvedAt) : timeText(last.claimedAt)}
+            {claims.length > 1 ? ` · 요청 ${claims.length}건` : ""}
+          </Text>
+        </View>
+        <Mini title={open ? "접기" : "보기"} onPress={() => setOpen(!open)} />
+        {claims.length === 1 && <Mini title="다시 진행" onPress={() => onReopen(last)} />}
+      </View>
+      {open && (
+        <View style={{ marginTop: 10, gap: 10 }}>
+          {claims.map((c, i) => (
+            <View key={c.id} style={[st.sub, i > 0 && { borderTopWidth: 1, borderTopColor: C.line, paddingTop: 10 }]}>
+              {claims.length > 1 && <Text style={st.subNo}>{i + 1}번째 요청</Text>}
+              <ClaimDetail c={c} />
+              <Text style={st.small}>
+                {doneText(c)} · {c.resolvedAt ? timeText(c.resolvedAt) : ""}
+              </Text>
+              {claims.length > 1 && (
+                <View style={st.actions}>
+                  <Mini title="이 요청 다시 진행" onPress={() => onReopen(c)} />
+                </View>
+              )}
+            </View>
+          ))}
+          <Pressable onPress={() => openItem(last.item.atcId)} accessibilityRole="link">
+            <Text style={st.link}>물건 페이지 열기 ›</Text>
+          </Pressable>
+        </View>
+      )}
+    </View>
   );
 }
 
@@ -204,6 +262,15 @@ function ClaimHead({ c }: { c: Claim }) {
           {`${c.item.clrNm ?? ""} ${c.item.fdPrdtNm}`.trim()} <Text style={st.link}>보기 ›</Text>
         </Text>
       </Pressable>
+      <ClaimDetail c={c} />
+    </>
+  );
+}
+
+/** 요청 하나의 자세한 내용 (요청한 사람 · 특징 · 답 · AI 판단) */
+function ClaimDetail({ c }: { c: Claim }) {
+  return (
+    <>
       <Text style={st.small}>
         요청 {c.claimer.name}({c.claimer.loginId}) · 제보 {c.reporter ?? "-"} · {timeText(c.claimedAt)}
       </Text>
@@ -419,6 +486,11 @@ function LogTab() {
 }
 
 const st = StyleSheet.create({
+  groupRow: { flexDirection: "row", alignItems: "center", gap: 8 },
+  countBadge: { minWidth: 24, height: 24, paddingHorizontal: 7, borderRadius: 12, backgroundColor: C.brand, alignItems: "center", justifyContent: "center" },
+  countText: { color: "#fff", fontSize: 13, fontWeight: "900" },
+  sub: { gap: 4 },
+  subNo: { fontSize: F.xs, fontWeight: "900", color: C.deep },
   center: { flex: 1, alignItems: "center", justifyContent: "center", backgroundColor: C.bg },
   muted: { color: C.sub, fontSize: F.sm },
   tabBar: { flexGrow: 0, backgroundColor: C.card, borderBottomWidth: 1, borderBottomColor: C.line },

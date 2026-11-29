@@ -264,7 +264,7 @@ export default function ItemsScreen() {
         }
         ListHeaderComponent={<View style={{ paddingHorizontal: 16 }}>{header}</View>}
         ItemSeparatorComponent={() => <View style={{ height: view === "grid" ? 20 : 10 }} />}
-        contentContainerStyle={{ paddingBottom: 32 }}
+        contentContainerStyle={{ paddingBottom: 32, width: "100%", maxWidth: 1100, alignSelf: "center" }}
         keyboardShouldPersistTaps="handled"
         onEndReached={loadMore}
         onEndReachedThreshold={0.6}
@@ -303,6 +303,8 @@ export default function ItemsScreen() {
 /* ───── 필터 창 (아래에서 올라옴) ───── */
 function FilterSheet({ visible, value, onClose, onApply }: { visible: boolean; value: Filters; onClose: () => void; onApply: (f: Filters) => void }) {
   const bottom = useSafeAreaInsets().bottom;
+  const { width, height } = useWindowDimensions();
+  const wide = width >= 768; // 넓은 화면(PC 웹)은 오른쪽 패널, 휴대폰은 아래에서 올라오는 창
   const [d, setD] = useState<Filters>(value);
   const [picker, setPicker] = useState(false);
   useEffect(() => {
@@ -310,17 +312,18 @@ function FilterSheet({ visible, value, onClose, onApply }: { visible: boolean; v
   }, [visible]); // eslint-disable-line react-hooks/exhaustive-deps
   const toggleColor = (c: string) => setD({ ...d, colors: d.colors.includes(c) ? d.colors.filter((x) => x !== c) : [...d.colors, c] });
   return (
-    <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
+    <Modal visible={visible} transparent animationType={wide ? "fade" : "slide"} onRequestClose={onClose}>
+      <View style={[st.overlay, wide && { flexDirection: "row", justifyContent: "flex-end" }]}>
       <Pressable style={st.dim} onPress={onClose} accessibilityLabel="필터 닫기" />
-      <View style={[st.sheet, { paddingBottom: 16 + bottom }]}>
-        <View style={st.grab} />
+      <View style={[wide ? st.side : st.sheet, { paddingBottom: 16 + bottom }, wide && { height }]}>
+        {!wide && <View style={st.grab} />}
         <View style={st.sheetHead}>
           <Text style={st.sheetTitle}>필터</Text>
           <Pressable onPress={onClose} hitSlop={10} accessibilityRole="button">
             <Text style={st.sheetClose}>닫기</Text>
           </Pressable>
         </View>
-        <ScrollView style={{ maxHeight: 520 }} contentContainerStyle={{ paddingBottom: 8 }}>
+        <ScrollView style={wide ? { flex: 1 } : { maxHeight: Math.round(height * 0.62) }} contentContainerStyle={{ paddingBottom: 8 }}>
           <Group title="정렬">
             {SORTS.map((s) => (
               <Chip key={s.value} label={s.label} on={d.sort === s.value} onPress={() => setD({ ...d, sort: s.value })} />
@@ -371,6 +374,7 @@ function FilterSheet({ visible, value, onClose, onApply }: { visible: boolean; v
           <Button title="초기화" kind="line" style={{ flex: 1 }} onPress={() => setD(EMPTY)} />
           <Button title="적용하기" kind="ink" style={{ flex: 2 }} onPress={() => onApply(d)} />
         </View>
+      </View>
       </View>
       <DateRangePicker visible={picker} value={d.range} onClose={() => setPicker(false)} onApply={(r) => (setD({ ...d, range: r }), setPicker(false))} />
     </Modal>
@@ -440,8 +444,10 @@ const st = StyleSheet.create({
   emptyBox: { marginHorizontal: 16, padding: 24, backgroundColor: C.card, borderRadius: 16, borderWidth: 1, borderColor: C.line },
   emptyTitle: { fontSize: F.md, fontWeight: "800", color: C.ink, textAlign: "center" },
   emptySub: { fontSize: F.sm, color: C.sub, textAlign: "center", marginTop: 6, lineHeight: 22 },
-  dim: { flex: 1, backgroundColor: "rgba(22,20,15,0.45)" },
-  sheet: { backgroundColor: C.bg, borderTopLeftRadius: 22, borderTopRightRadius: 22, paddingHorizontal: 20, paddingTop: 8, maxWidth: 720, width: "100%", alignSelf: "center" },
+  overlay: { flex: 1, justifyContent: "flex-end" },
+  dim: { position: "absolute", top: 0, left: 0, right: 0, bottom: 0, backgroundColor: "rgba(22,20,15,0.45)" },
+  sheet: { backgroundColor: C.card, borderTopLeftRadius: 22, borderTopRightRadius: 22, paddingHorizontal: 20, paddingTop: 8, width: "100%" },
+  side: { backgroundColor: C.card, width: 420, paddingHorizontal: 24, paddingTop: 20, shadowColor: "#000", shadowOpacity: 0.18, shadowRadius: 24, shadowOffset: { width: -4, height: 0 } },
   grab: { alignSelf: "center", width: 42, height: 5, borderRadius: 3, backgroundColor: C.line, marginBottom: 8 },
   sheetHead: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
   sheetTitle: { fontSize: F.xl, fontWeight: "900", color: C.ink },
