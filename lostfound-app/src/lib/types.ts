@@ -175,7 +175,7 @@ export interface ChatRequest {
   message: string;
   /** 앱: uri 는 휴대폰 안의 사진 위치, base64 는 서버(Lambda → Bedrock)로 보낼 사진 데이터 */
   image?: { name: string; uri: string; base64?: string };
-  location?: { lat: number; lng: number; address?: string }; // "현재 위치예요" 를 누르면 (address: 휴대폰이 바꿔 준 실제 주소)
+  location?: { lat: number; lng: number; acc?: number; address?: string }; // "현재 위치예요" 를 누르면 (acc: 오차 m — 서버가 300m 넘으면 버림, address: 휴대폰이 바꿔 준 실제 주소)
   pickId?: string; // 찾기 결과 카드에서 [이거예요] 를 누른 습득물
 }
 

@@ -14,8 +14,8 @@ self.addEventListener("push", (event) => {
       body: data.body || "새 알림이 있어요.",
       tag: data.tag,
       data: { url: data.url || "/my" },
-      icon: "/favicon.ico",
-      badge: "/favicon.ico",
+      icon: "/icon-192.png",
+      badge: "/favicon.png",
     }),
   );
 });

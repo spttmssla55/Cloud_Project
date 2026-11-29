@@ -29,6 +29,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Icon } from "@/components/Icon";
 import { ItemCard, Thumb } from "@/components/ui";
 import { IS_MOCK, sendChat } from "@/lib/api";
+import { accText, preciseLocation, TRUST_M, type Fix } from "@/lib/location";
 import { itemsChanged, refreshMe } from "@/lib/store";
 import { C, F } from "@/lib/theme";
 import { centered } from "@/lib/layout";
@@ -173,19 +174,26 @@ export default function ChatScreen() {
     if (q.action === "open_item" && q.params?.id) return router.push({ pathname: "/item/[id]", params: { id: String(q.params.id), sn: "1" } });
     if (q.action === "open_items") return router.push({ pathname: "/items", params: { ...(q.params ?? {}), t: String(Date.now()) } });
     if (q.action === "use_location") {
-      const perm = await Location.requestForegroundPermissionsAsync();
-      if (!perm.granted) return send(q.value); // 거절해도 대화는 이어진다 (서버가 다시 물어봄)
       setBusy(true);
+      let fix: Fix | null = null;
       try {
-        const loc = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced });
-        const address = await addressOf(loc.coords.latitude, loc.coords.longitude);
-        setBusy(false);
-        // 말풍선에도 실제 주소를 보여 준다 ("지금 위치예요 (경기도 성남시 중원구 광명로 377)")
-        return send(address ? `${q.value} (${address})` : q.value, { location: { lat: loc.coords.latitude, lng: loc.coords.longitude, address } });
+        fix = await preciseLocation({ maxMs: 8000, goodM: 50 }); // 몇 초 동안 GPS 로 정확하게
       } catch {
         setBusy(false);
-        return send(q.value);
+        return send(q.value); // 권한 거절 → 대화는 이어진다 (서버가 장소를 다시 물어봄)
       }
+      setBusy(false);
+      // 위치가 부정확하면(PC 웹은 와이파이로 몇 km 틀림) 엉뚱한 곳으로 저장되지 않게 좌표를 쓰지 않고 장소 이름을 받는다
+      if (!fix || (fix.acc ?? 0) > TRUST_M) {
+        setLines((l) => [...l, { who: "bot", msg: { type: "text", text: fix?.acc
+          ? `이 기기는 위치가 정확하지 않아요 (오차 ${accText(fix.acc)}). 엉뚱한 곳으로 저장되지 않게, **장소 이름을 적어 주세요.**\n예: “신구대 학생회관 1층”\n휴대폰으로 열면 GPS로 정확하게 잡혀요.`
+          : "위치를 찾지 못했어요. **장소 이름을 적어 주세요.**\n예: “신구대 학생회관 1층”" } }]);
+        setQuick([]);
+        return inputRef.current?.focus();
+      }
+      const address = await addressOf(fix.lat, fix.lng);
+      // 말풍선에도 실제 주소를 보여 준다 ("지금 위치예요 (경기도 성남시 중원구 광명로 377)")
+      return send(address ? `${q.value} (${address})` : q.value, { location: { lat: fix.lat, lng: fix.lng, acc: fix.acc, address } });
     }
     if (!q.value) {
       setQuick([]);

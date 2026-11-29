@@ -7,11 +7,11 @@ import { router, useFocusEffect } from "expo-router";
 import { useCallback, useState } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, useWindowDimensions, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { Logo } from "@/components/Logo";
 import { Icon, type IconName } from "@/components/Icon";
 import { ItemCard, ProductCard } from "@/components/ui";
 import { getStats, IS_MOCK, listItems } from "@/lib/api";
 import { centered, useWide } from "@/lib/layout";
-import { SITE_NAME } from "@/lib/site";
 import { refreshMe, useApp } from "@/lib/store";
 import { C, F } from "@/lib/theme";
 import type { FoundItem, Stats } from "@/lib/types";
@@ -50,10 +50,7 @@ export default function HomeScreen() {
   const header = (
     <>
       <View style={st.brandRow}>
-        <View style={st.logo}>
-          <View style={st.logoHole} />
-        </View>
-        <Text style={st.brand}>{SITE_NAME}</Text>
+        <Logo size={30} />
         <View style={{ flex: 1 }} />
         {/* 로그인했으면 이름, 아니면 로그인 버튼 */}
         <Pressable onPress={() => router.push("/my")} style={({ pressed }) => [user ? st.userChip : st.loginChip, pressed && { opacity: 0.7 }]} accessibilityRole="button" accessibilityLabel={user ? `${user.name}님, 마이페이지` : "로그인"}>

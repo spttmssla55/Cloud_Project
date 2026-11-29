@@ -6,6 +6,7 @@
 import { router, usePathname } from "expo-router";
 import { Tabs } from "expo-router/js-tabs";
 import { Pressable, StyleSheet, Text, View } from "react-native";
+import { Logo } from "@/components/Logo";
 import { Icon, type IconName } from "@/components/Icon";
 import { useWide } from "@/lib/layout";
 import { SITE_NAME } from "@/lib/site";
@@ -32,10 +33,7 @@ function SideNav() {
   return (
     <View style={st.side}>
       <Pressable onPress={() => router.navigate("/")} style={st.brandRow} accessibilityRole="link">
-        <View style={st.logo}>
-          <View style={st.logoHole} />
-        </View>
-        <Text style={st.brand}>{SITE_NAME}</Text>
+        <Logo size={32} />
       </Pressable>
       <View style={{ gap: 4, marginTop: 24 }}>
         {MENU.map((m) => {

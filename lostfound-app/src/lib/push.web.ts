@@ -50,6 +50,14 @@ export function setupPwa() {
   link.rel = "manifest";
   link.href = "/manifest.json";
   document.head.appendChild(link);
+  // 로고: 브라우저 탭 아이콘 + 아이폰 '홈 화면에 추가' 아이콘
+  for (const [rel, href] of [["icon", "/favicon.png"], ["apple-touch-icon", "/apple-touch-icon.png"]]) {
+    document.querySelectorAll(`link[rel="${rel}"]`).forEach((el) => el.remove());
+    const l = document.createElement("link");
+    l.rel = rel;
+    l.href = href;
+    document.head.appendChild(l);
+  }
   for (const [name, content] of [["apple-mobile-web-app-capable", "yes"], ["mobile-web-app-capable", "yes"], ["apple-mobile-web-app-title", "다시찾기"], ["theme-color", "#FFFFFF"]]) {
     const m = document.createElement("meta");
     m.name = name;

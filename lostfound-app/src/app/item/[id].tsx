@@ -4,7 +4,7 @@
  *   + 지도: 처음 발견한 곳 → 옮긴 곳 → 지금 있는 곳 (이동 경로)
  *   + [제 물건이에요] → AI 본인 확인 (운영자 없이 자동)
  */
-import * as Location from "expo-location";
+import { accText, preciseLocation, TRUST_M } from "@/lib/location";
 import { router, useLocalSearchParams } from "expo-router";
 import { useEffect, useMemo, useState } from "react";
 import { ActivityIndicator, Linking, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
@@ -73,14 +73,13 @@ export default function ItemScreen() {
   async function reportMove(useHere: boolean) {
     const place = movePlace.trim();
     if (place.length < 2) return notify("옮긴 장소를 적어 주세요", "예: 학생회관 1층 경비실");
-    let coords: { lat: number; lng: number } | undefined;
+    let coords: { lat: number; lng: number; acc?: number } | undefined;
     if (useHere) {
       try {
-        const perm = await Location.requestForegroundPermissionsAsync();
-        if (perm.granted) {
-          const p = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced });
-          coords = { lat: p.coords.latitude, lng: p.coords.longitude };
-        }
+        const f = await preciseLocation({ maxMs: 8000, goodM: 50 });
+        // 부정확한 위치(PC 와이파이 등)는 버리고 장소 이름으로만 기록 → 엉뚱한 곳에 핀이 찍히지 않게
+        if (f && (f.acc ?? 0) <= TRUST_M) coords = { lat: f.lat, lng: f.lng, acc: f.acc };
+        else if (f) notify("위치가 정확하지 않아요", `오차 ${accText(f.acc ?? 0)}라서 적어 주신 장소 이름으로만 기록할게요.`);
       } catch {
         /* 위치 없이도 기록 (서버가 장소 이름으로 찾아봄) */
       }

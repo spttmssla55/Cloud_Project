@@ -150,7 +150,7 @@ export const apiResetPassword = (b: { loginId: string; answer: string; password:
 export const apiMe = () => call<MyData>("/me");
 export const apiReadNotices = () => call<{ ok: boolean }>("/me/notices/read", { method: "POST", body: "{}" });
 /** 사용자 제보 물건: 아직 여기 있어요(here) / 현장에 없어요(gone) / 다른 곳으로 옮겼어요(moved: place + 좌표) */
-export const apiReportItem = (id: string, kind: "here" | "gone" | "mine" | "moved", extra?: { place?: string; lat?: number; lng?: number }) =>
+export const apiReportItem = (id: string, kind: "here" | "gone" | "mine" | "moved", extra?: { place?: string; lat?: number; lng?: number; acc?: number }) =>
   call<{ ok: boolean; message: string; status?: string }>("/items/report", { method: "POST", body: JSON.stringify({ id, kind, ...extra }) });
 /** [제 물건이에요] → AI 본인 확인. 1차 {id, answer}, AI 가 질문하면 2차 {ticket, answer2} */
 export const apiClaim = (b: { id: string; answer: string } | { ticket: string; answer2: string } | { id: string; picked?: boolean }) =>
