@@ -3,7 +3,7 @@
  *   휴대폰·앱: 아래 탭
  *   PC 웹(가로 900px 이상): 왼쪽 메뉴 (로고 · 메뉴 · 로그인한 이름)
  */
-import { router } from "expo-router";
+import { router, usePathname } from "expo-router";
 import { Tabs } from "expo-router/js-tabs";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { Icon, type IconName } from "@/components/Icon";
@@ -12,39 +12,40 @@ import { SITE_NAME } from "@/lib/site";
 import { useApp } from "@/lib/store";
 import { C, F } from "@/lib/theme";
 
-const ICONS: Record<string, IconName> = { index: "home", items: "list", map: "map", chat: "chat", my: "user" };
-
 const icon = (name: IconName) =>
   function TabIcon({ focused }: { focused: boolean }) {
     return <Icon name={name} size={22} color={focused ? C.deep : C.faint} />;
   };
 
-/** PC 웹 왼쪽 메뉴 */
-type SideProps = {
-  state: { index: number; routes: { key: string; name: string }[] };
-  descriptors: Record<string, { options: { tabBarLabel?: unknown; title?: string; tabBarBadge?: unknown } }>;
-  navigation: { navigate: (name: string) => void };
-};
-function SideNav({ state, descriptors, navigation }: SideProps) {
+/** PC 웹 왼쪽 메뉴 — 탭 바깥에 따로 그린다 (탭 막대를 옆으로 옮기는 방식은 버전에 따라 화면 클릭을 막을 수 있어서) */
+const MENU: { path: string; label: string; icon: IconName }[] = [
+  { path: "/", label: "홈", icon: "home" },
+  { path: "/items", label: "습득물", icon: "list" },
+  { path: "/map", label: "지도", icon: "map" },
+  { path: "/chat", label: "AI봇", icon: "chat" },
+  { path: "/my", label: "마이페이지", icon: "user" },
+];
+function SideNav() {
   const user = useApp((s) => s.user);
+  const unread = useApp((s) => s.notices.filter((n) => !n.read).length);
+  const path = usePathname();
   return (
     <View style={st.side}>
-      <Pressable onPress={() => navigation.navigate("index")} style={st.brandRow} accessibilityRole="link">
+      <Pressable onPress={() => router.navigate("/")} style={st.brandRow} accessibilityRole="link">
         <View style={st.logo}>
           <View style={st.logoHole} />
         </View>
         <Text style={st.brand}>{SITE_NAME}</Text>
       </Pressable>
       <View style={{ gap: 4, marginTop: 24 }}>
-        {state.routes.map((r, i) => {
-          const o = descriptors[r.key].options;
-          const on = state.index === i;
-          const badge = o.tabBarBadge as number | undefined;
+        {MENU.map((m) => {
+          const on = m.path === "/" ? path === "/" : path.startsWith(m.path);
+          const badge = m.path === "/my" ? unread : 0;
           return (
-            <Pressable key={r.key} onPress={() => navigation.navigate(r.name)} style={({ hovered }: { hovered?: boolean }) => [st.item, on && st.itemOn, !on && hovered && st.itemHover]} accessibilityRole="tab" accessibilityState={{ selected: on }}>
-              <Icon name={ICONS[r.name] ?? "list"} size={20} color={on ? "#fff" : C.ink2} />
-              <Text style={[st.itemText, on && { color: "#fff" }]}>{String(o.tabBarLabel ?? o.title ?? r.name)}</Text>
-              {!!badge && (
+            <Pressable key={m.path} onPress={() => router.navigate(m.path as never)} style={({ hovered }: { hovered?: boolean }) => [st.item, on && st.itemOn, !on && hovered && st.itemHover]} accessibilityRole="tab" accessibilityState={{ selected: on }}>
+              <Icon name={m.icon} size={20} color={on ? "#fff" : C.ink2} />
+              <Text style={[st.itemText, on && { color: "#fff" }]}>{m.label}</Text>
+              {badge > 0 && (
                 <View style={st.badge}>
                   <Text style={st.badgeText}>{badge}</Text>
                 </View>
@@ -54,7 +55,7 @@ function SideNav({ state, descriptors, navigation }: SideProps) {
         })}
       </View>
       <View style={{ flex: 1 }} />
-      <Pressable onPress={() => router.push("/my")} style={st.user} accessibilityRole="link">
+      <Pressable onPress={() => router.navigate("/my")} style={st.user} accessibilityRole="link">
         <View style={st.av}>
           <Text style={st.avText}>{user ? user.name.slice(0, 1) : "?"}</Text>
         </View>
@@ -70,15 +71,14 @@ function SideNav({ state, descriptors, navigation }: SideProps) {
 export default function TabsLayout() {
   const unread = useApp((s) => s.notices.filter((n) => !n.read).length);
   const wide = useWide();
-  return (
+  const tabs = (
     <Tabs
-      tabBar={wide ? (p) => <SideNav {...(p as unknown as SideProps)} /> : undefined}
       screenOptions={{
-        tabBarPosition: wide ? "left" : "bottom",
+        // PC 웹은 왼쪽 메뉴를 따로 그리니 아래 탭은 숨김
+        tabBarStyle: wide ? { display: "none" } : { backgroundColor: C.card, borderTopColor: C.line },
         tabBarActiveTintColor: C.deep,
         tabBarInactiveTintColor: C.faint,
         tabBarLabelStyle: { fontSize: F.xs, fontWeight: "700" },
-        tabBarStyle: { backgroundColor: C.card, borderTopColor: C.line },
         tabBarBadgeStyle: { backgroundColor: C.brand, color: "#fff", fontSize: 11, fontWeight: "800" },
         headerStyle: { backgroundColor: C.bg },
         headerShadowVisible: false,
@@ -96,6 +96,13 @@ export default function TabsLayout() {
         options={{ title: "마이페이지", tabBarLabel: wide ? "마이페이지" : "마이", tabBarIcon: icon("user"), tabBarBadge: unread || undefined }}
       />
     </Tabs>
+  );
+  if (!wide) return tabs;
+  return (
+    <View style={{ flex: 1, flexDirection: "row" }}>
+      <SideNav />
+      <View style={{ flex: 1, minWidth: 0 }}>{tabs}</View>
+    </View>
   );
 }
 
