@@ -18,7 +18,7 @@
 import { MOCK_ITEMS } from "./mock-data";
 import { mockChat } from "./mock-chat";
 import { hasPhoto, localYmd } from "./format";
-import type { AdminStats, ChatReply, ChatRequest, Claim, ClaimResult, FoundItem, FoundItemDetail, Insights, ListPage, ListQuery, MapPlace, MyData, SignupForm, Stats, User } from "./types";
+import type { AdminItemRow, AdminLog, AdminReport, AdminUser, AdminStats, ChatReply, ChatRequest, Claim, ClaimResult, FoundItem, FoundItemDetail, Insights, ListPage, ListQuery, MapPlace, MyData, SignupForm, Stats, User } from "./types";
 
 const API = (process.env.EXPO_PUBLIC_API_URL || "").replace(/\/$/, "");
 export const IS_MOCK = !API;
@@ -150,6 +150,29 @@ export const apiPushSubscribe = (subscription: unknown) =>
   call<{ ok: boolean }>("/me/push-subscription", { method: "POST", body: JSON.stringify({ subscription }) });
 export const apiPushTest = () => call<{ sent: number }>("/me/push-test", { method: "POST", body: "{}" });
 export const apiAdminStats = () => call<AdminStats>("/admin/stats");
+/** 확인 요청 뒤 단계: 주운 사람 확인(finder) · 인계 코드(handover) · 받았어요(received) · 취소(cancel) */
+export const apiClaimAction = (b: { claimId: string; action: "finder" | "handover" | "received" | "cancel"; ok?: boolean; code?: string }) =>
+  call<{ ok: boolean; message: string }>("/items/claim", { method: "POST", body: JSON.stringify(b) });
+/** 신고 */
+export type ReportReason = "fake" | "taken" | "wrong_place" | "other";
+export const apiReportAbuse = (id: string, reason: ReportReason, detail: string) =>
+  call<{ ok: boolean; message: string }>("/items/report", { method: "POST", body: JSON.stringify({ id, kind: "abuse", reason, detail }) });
+/** 운영자 */
+const post = <T,>(path: string, b: unknown) => call<T>(path, { method: "POST", body: JSON.stringify(b) });
+const qs = (o: Record<string, string | number | undefined>) =>
+  Object.entries(o).filter(([, v]) => v !== undefined && v !== "").map(([k, v]) => `${k}=${encodeURIComponent(String(v))}`).join("&");
+export const admin = {
+  claimAction: (id: string, action: "approve" | "reject" | "complete" | "reopen") => post<{ ok: boolean; logId: number }>("/admin/claims/action", { id, action }),
+  items: (o: { q?: string; status?: string; source?: string; page?: number }) => call<{ items: AdminItemRow[]; hasMore: boolean }>(`/admin/items?${qs(o)}`),
+  itemAction: (id: string, action: "hide" | "unhide" | "delete" | "restore") => post<{ ok: boolean; logId: number }>("/admin/items/action", { id, action }),
+  reports: (status = "접수") => call<{ reports: AdminReport[] }>(`/admin/reports?${qs({ status })}`),
+  reportAction: (id: string, action: "resolve" | "dismiss" | "reopen", hideItem = false) => post<{ ok: boolean; logId: number }>("/admin/reports/action", { id, action, hideItem }),
+  users: (q = "") => call<{ users: AdminUser[] }>(`/admin/users?${qs({ q })}`),
+  userAction: (id: string, action: "ban" | "unban" | "make_admin" | "remove_admin", reason?: string) => post<{ ok: boolean; logId: number }>("/admin/users/action", { id, action, reason }),
+  log: (page = 1) => call<{ log: AdminLog[]; hasMore: boolean }>(`/admin/log?${qs({ page })}`),
+  undo: (id: number) => post<{ ok: boolean; logId: number }>("/admin/log/undo", { id }),
+  sync: () => post<{ ok: boolean; message: string }>("/admin/sync", {}),
+};
 export const apiReopenClaim = (id: string) => call<{ ok: boolean }>("/admin/claims/reopen", { method: "POST", body: JSON.stringify({ id }) });
 /** 운영자 페이지 */
 export const apiAdminClaims = () => call<{ waiting: Claim[]; done: Claim[] }>("/admin/claims");

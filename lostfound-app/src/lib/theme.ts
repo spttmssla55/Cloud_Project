@@ -28,5 +28,7 @@ export const STATUS_COLOR: Record<Status, { bg: string; fg: string }> = {
   "현장에 있음": { bg: C.reportSoft, fg: C.report },
   "현장에 없음": { bg: C.bg, fg: C.sub },
   "주인 찾음": { bg: C.bg, fg: C.sub },
-  "확인 중": { bg: C.brandSoft, fg: C.brandDark }, // 주인 확인 요청 → 운영자가 볼 때까지
+  "확인 중": { bg: C.brandSoft, fg: C.brandDark }, // 주인 확인 → 주운 분 확인 → 전달까지
+  숨김: { bg: "#FFF5F5", fg: "#C62828" }, // 운영자가 숨김
+  삭제됨: { bg: "#FFF5F5", fg: "#C62828" },
 };

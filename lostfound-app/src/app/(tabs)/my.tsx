@@ -11,7 +11,7 @@ import { enablePush, pushEnabled } from "@/lib/push";
 import { localYmd, relDate, timeText } from "@/lib/format";
 import { logout, markLostFound, readAllNotices, refreshMe, useApp } from "@/lib/store";
 import { C, F } from "@/lib/theme";
-import type { LostItem } from "@/lib/types";
+import type { FoundItem, LostItem } from "@/lib/types";
 import { ask, notify } from "@/lib/dialog";
 
 export default function MyScreen() {
@@ -109,13 +109,18 @@ function EmailCard() {
 }
 
 /* ───── 마이페이지 ───── */
+type Tab = "notice" | "lost" | "items" | "claims" | "settings";
+
 function MyPage() {
   const user = useApp((s) => s.user)!;
   const notices = useApp((s) => s.notices);
   const lost = useApp((s) => s.lost);
-  const myItems = useApp((s) => s.myItems);
+  const myItems = useApp((s) => s.myItems) as (FoundItem & { pendingClaims?: number })[];
+  const claims = useApp((s) => s.claims);
   const meError = useApp((s) => s.meError);
   const unread = notices.filter((n) => !n.read).length;
+  const pending = myItems.reduce((n, it) => n + (it.pendingClaims ?? 0), 0);
+  const [tab, setTab] = useState<Tab>("notice");
 
   // 화면에 들어올 때마다 서버에서 새로 가져오기 (새 알림 확인)
   useFocusEffect(
@@ -124,93 +129,150 @@ function MyPage() {
     }, []),
   );
 
-  // 마이페이지를 보면 알림을 읽은 것으로 처리 (조금 뒤에, 새 알림 표시를 한 번은 보게)
+  // 알림 탭을 보면 읽은 것으로 처리 (조금 뒤에, 새 알림 표시를 한 번은 보게)
   useFocusEffect(
     useCallback(() => {
-      if (!unread) return;
+      if (!unread || tab !== "notice") return;
       const t = setTimeout(readAllNotices, 2500);
       return () => clearTimeout(t);
-    }, [unread]),
+    }, [unread, tab]),
   );
 
+  const tabs: { key: Tab; label: string; badge?: number }[] = [
+    { key: "notice", label: "알림", badge: unread },
+    { key: "lost", label: "분실물", badge: lost.filter((l) => l.status === "찾는 중").length || undefined },
+    { key: "items", label: "내 제보", badge: pending },
+    { key: "claims", label: "확인 요청", badge: claims.filter((c) => c.status === "대기").length },
+    { key: "settings", label: "설정" },
+  ];
+
   return (
-    <ScrollView style={{ backgroundColor: C.bg }} contentContainerStyle={{ padding: 16, paddingBottom: 40 }}>
-      {/* 프로필 */}
-      <View style={st.profile}>
-        <View style={st.avatar}>
-          <Text style={{ color: "#fff", fontSize: 22, fontWeight: "800" }}>{user.name.slice(0, 1)}</Text>
+    <View style={{ flex: 1, backgroundColor: C.bg }}>
+      {/* 프로필 + 요약 숫자 */}
+      <View style={st.head}>
+        <View style={st.profile}>
+          <View style={st.avatar}>
+            <Text style={{ color: "#fff", fontSize: 20, fontWeight: "800" }}>{user.name.slice(0, 1)}</Text>
+          </View>
+          <View style={{ flex: 1 }}>
+            <Text style={st.name}>{user.name}님</Text>
+            <Text style={st.email}>{user.email || `아이디 ${user.loginId}`}</Text>
+          </View>
+          {user.role === "admin" && (
+            <Pressable onPress={() => router.push("/admin")} style={st.adminChip} accessibilityRole="button">
+              <Text style={st.adminChipText}>운영자</Text>
+            </Pressable>
+          )}
         </View>
-        <View style={{ flex: 1 }}>
-          <Text style={st.name}>{user.name}님</Text>
-          <Text style={st.email}>아이디 {user.loginId}</Text>
+        <View style={st.summary}>
+          <Stat n={lost.filter((l) => l.status === "찾는 중").length} label="찾는 중" onPress={() => setTab("lost")} />
+          <Stat n={myItems.length} label="내 제보" onPress={() => setTab("items")} />
+          <Stat n={claims.filter((c) => c.status === "찾음").length + lost.filter((l) => l.status === "찾음").length} label="찾은 물건" />
         </View>
-        <Pressable onPress={() => ask("로그아웃할까요?", undefined, "로그아웃", logout)} hitSlop={8}>
-          <Text style={{ color: C.sub, fontWeight: "700", fontSize: F.sm }}>로그아웃</Text>
-        </Pressable>
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={st.tabs}>
+          {tabs.map((t) => (
+            <Pressable key={t.key} onPress={() => setTab(t.key)} style={[st.tab, tab === t.key && st.tabOn]} accessibilityRole="tab" accessibilityState={{ selected: tab === t.key }}>
+              <Text style={[st.tabText, tab === t.key && st.tabTextOn]}>{t.label}</Text>
+              {!!t.badge && <Text style={st.badge}>{t.badge}</Text>}
+            </Pressable>
+          ))}
+        </ScrollView>
       </View>
 
-      {/* 서버에서 못 불러왔으면 이유를 보여 준다 (예전엔 조용히 빈 화면) */}
-      {!!meError && (
-        <Pressable onPress={() => refreshMe()} style={st.errBox} accessibilityRole="button">
-          <Text style={st.errTitle}>마이페이지를 불러오지 못했어요</Text>
-          <Text style={st.errText}>{meError}</Text>
-          <Text style={st.errRetry}>눌러서 다시 시도 ↻</Text>
-        </Pressable>
-      )}
+      <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 40 }}>
+        {/* 서버에서 못 불러왔으면 이유를 보여 준다 */}
+        {!!meError && (
+          <Pressable onPress={() => refreshMe()} style={st.errBox} accessibilityRole="button">
+            <Text style={st.errTitle}>마이페이지를 불러오지 못했어요</Text>
+            <Text style={st.errText}>{meError}</Text>
+            <Text style={st.errRetry}>눌러서 다시 시도 ↻</Text>
+          </Pressable>
+        )}
 
-      {/* 운영자만: 운영자 페이지 */}
-      {user.role === "admin" && (
-        <Pressable onPress={() => router.push("/admin")} style={({ pressed }) => [st.adminCard, pressed && { opacity: 0.8 }]} accessibilityRole="button">
-          <Text style={st.adminTitle}>🛠 운영자 페이지</Text>
-          <Text style={st.adminSub}>AI 본인 확인 기록 · 운영 통계 · 필요하면 되돌리기 ›</Text>
-        </Pressable>
-      )}
+        {tab === "notice" &&
+          (notices.length === 0 ? (
+            <Empty text="아직 알림이 없어요. 잃어버린 물건과 비슷한 습득물이 등록되면 여기에 알려 드려요." />
+          ) : (
+            notices.map((n) => (
+              <Pressable
+                key={n.id}
+                onPress={() => n.itemId && router.push({ pathname: "/item/[id]", params: { id: n.itemId, sn: "1" } })}
+                style={[st.notice, !n.read && { borderColor: C.brand, backgroundColor: C.brandSoft }]}
+              >
+                {!n.read && <View style={st.unreadDot} />}
+                <View style={{ flex: 1 }}>
+                  <Text style={st.noticeText}>{n.text}</Text>
+                  <Text style={st.small}>{timeText(n.at)}</Text>
+                </View>
+                {!!n.itemId && <Text style={{ color: C.faint, fontSize: 20 }}>›</Text>}
+              </Pressable>
+            ))
+          ))}
 
-      {/* 푸시 알림 켜기 (웹: 이 브라우저로, 전화번호 필요 없음) */}
-      {!IS_MOCK && <PushCard />}
-      {!IS_MOCK && <EmailCard />}
+        {tab === "lost" && (
+          <>
+            <Text style={st.keywordHint}>‘찾는 중’인 물건은 알림 구독이에요. 같은 종류·같은 색 물건이 새로 들어오면 자동으로 알려 드려요.</Text>
+            {lost.length === 0 ? (
+              <Empty text="챗봇에 “잃어버렸어요”라고 말하면 여기에 등록돼요." action="챗봇으로 찾기" onAction={() => router.push({ pathname: "/chat", params: { start: "lost" } })} />
+            ) : (
+              lost.map((l) => <LostCard key={l.id} lost={l} />)
+            )}
+          </>
+        )}
 
-      {/* 알림 */}
-      <Section title="알림" count={unread ? `새 알림 ${unread}` : undefined}>
-        {notices.length === 0 ? (
-          <Empty text="아직 알림이 없어요. 잃어버린 물건과 비슷한 습득물이 등록되면 여기에 알려 드려요." />
-        ) : (
-          notices.slice(0, 5).map((n) => (
-            <Pressable
-              key={n.id}
-              onPress={() => n.itemId && router.push({ pathname: "/item/[id]", params: { id: n.itemId, sn: "1" } })}
-              style={[st.notice, !n.read && { borderColor: C.brand, backgroundColor: C.brandSoft }]}
-            >
-              <Text style={{ fontSize: 20 }}>🔔</Text>
-              <View style={{ flex: 1 }}>
-                <Text style={st.noticeText}>{n.text}</Text>
-                <Text style={st.small}>{timeText(n.at)}</Text>
+        {tab === "items" &&
+          (myItems.length === 0 ? (
+            <Empty text="주운 물건을 챗봇으로 등록하면 여기에 모여요." action="주운 물건 등록하기" onAction={() => router.push({ pathname: "/chat", params: { start: "found" } })} />
+          ) : (
+            myItems.map((it) => (
+              <View key={it.atcId} style={{ marginBottom: 10 }}>
+                {!!it.pendingClaims && (
+                  <Pressable onPress={() => router.push({ pathname: "/item/[id]", params: { id: it.atcId, sn: "1" } })} style={st.pendingBar}>
+                    <Text style={st.pendingText}>📬 주인 확인 요청 {it.pendingClaims}건 — 눌러서 답을 확인해 주세요 ›</Text>
+                  </Pressable>
+                )}
+                <ItemCard item={it} />
               </View>
-              <Text style={{ color: C.faint, fontSize: 20 }}>›</Text>
-            </Pressable>
-          ))
-        )}
-      </Section>
+            ))
+          ))}
 
-      {/* 잃어버린 물건 */}
-      <Section title="잃어버린 물건" count={`${lost.length}건`}>
-        <Text style={st.keywordHint}>🔔 ‘찾는 중’인 물건은 알림 구독이에요. 경찰청·사용자 제보로 같은 종류·같은 색 물건이 새로 들어오면 자동으로 알려 드려요.</Text>
-        {lost.length === 0 ? (
-          <Empty text="챗봇에 “잃어버렸어요”라고 물어보면 여기에 등록돼요." action="챗봇에게 물어보기" onAction={() => router.push({ pathname: "/chat", params: { start: "lost" } })} />
-        ) : (
-          lost.map((l) => <LostCard key={l.id} lost={l} />)
-        )}
-      </Section>
+        {tab === "claims" &&
+          (claims.length === 0 ? (
+            <Empty text="물건 화면에서 [제 물건이에요]를 누르면 진행 상황이 여기에 보여요." />
+          ) : (
+            claims.map((c) => (
+              <Pressable key={c.id} onPress={() => router.push({ pathname: "/item/[id]", params: { id: c.itemId, sn: "1" } })} style={st.claimRow}>
+                <View style={{ flex: 1 }}>
+                  <Text style={st.claimItem}>{c.item}</Text>
+                  <Text style={st.small}>{timeText(c.at)}</Text>
+                </View>
+                <Text style={[st.step, c.status === "찾음" ? { color: C.ok } : c.status === "못찾음" ? { color: C.sub } : { color: C.brand }]}>{c.step}</Text>
+              </Pressable>
+            ))
+          ))}
 
-      {/* 내가 등록한 습득물 */}
-      <Section title="내가 등록한 습득물" count={`${myItems.length}건`}>
-        {myItems.length === 0 ? (
-          <Empty text="주운 물건을 챗봇으로 등록하면 여기에 모여요." action="주운 물건 등록하기" onAction={() => router.push({ pathname: "/chat", params: { start: "found" } })} />
-        ) : (
-          myItems.map((it) => <ItemCard key={it.atcId} item={it} />)
+        {tab === "settings" && (
+          <>
+            {!IS_MOCK && <PushCard />}
+            {!IS_MOCK && <EmailCard />}
+            <View style={st.pushCard}>
+              <Text style={st.pushTitle}>계정</Text>
+              <Text style={st.pushSub}>닉네임 {user.name} · 아이디 {user.loginId}</Text>
+              <Button title="로그아웃" kind="line" onPress={() => ask("로그아웃할까요?", undefined, "로그아웃", logout)} />
+            </View>
+          </>
         )}
-      </Section>
-    </ScrollView>
+      </ScrollView>
+    </View>
+  );
+}
+
+function Stat({ n, label, onPress }: { n: number; label: string; onPress?: () => void }) {
+  return (
+    <Pressable onPress={onPress} disabled={!onPress} style={st.stat}>
+      <Text style={st.statN}>{n}</Text>
+      <Text style={st.statL}>{label}</Text>
+    </Pressable>
   );
 }
 
@@ -275,8 +337,8 @@ const st = StyleSheet.create({
   error: { color: "#C0392B", fontSize: F.sm, fontWeight: "600" },
   hint: { color: C.sub, fontSize: F.xs, textAlign: "center" },
   mock: { fontSize: F.xs, color: C.sub, marginTop: 12, textAlign: "center", lineHeight: 19 },
-  profile: { flexDirection: "row", alignItems: "center", gap: 14, padding: 16, backgroundColor: C.card, borderRadius: 20, borderWidth: 1, borderColor: C.line },
-  avatar: { width: 52, height: 52, borderRadius: 26, backgroundColor: C.brand, alignItems: "center", justifyContent: "center" },
+  profile: { flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: 16 },
+  avatar: { width: 44, height: 44, borderRadius: 22, backgroundColor: C.brand, alignItems: "center", justifyContent: "center" },
   name: { fontSize: F.lg, fontWeight: "800", color: C.ink },
   email: { fontSize: F.sm, color: C.sub },
   h2: { fontSize: F.xl, fontWeight: "800", color: C.ink },
@@ -293,4 +355,23 @@ const st = StyleSheet.create({
   pushTitle: { fontSize: F.md, fontWeight: "800", color: C.ink },
   pushSub: { fontSize: F.sm, color: C.sub, lineHeight: 21 },
   keywordHint: { fontSize: F.xs, color: C.sub, lineHeight: 18, marginBottom: 8 },
+  head: { backgroundColor: C.card, borderBottomWidth: 1, borderBottomColor: C.line, paddingTop: 16 },
+  summary: { flexDirection: "row", marginHorizontal: 16, marginTop: 12, borderRadius: 14, backgroundColor: C.bg },
+  stat: { flex: 1, alignItems: "center", paddingVertical: 12 },
+  statN: { fontSize: F.xl, fontWeight: "800", color: C.ink },
+  statL: { fontSize: F.xs, color: C.sub, marginTop: 2 },
+  tabs: { paddingHorizontal: 12, gap: 4, marginTop: 8 },
+  tab: { flexDirection: "row", alignItems: "center", gap: 6, paddingHorizontal: 12, paddingVertical: 12, borderBottomWidth: 2, borderBottomColor: "transparent" },
+  tabOn: { borderBottomColor: C.ink },
+  tabText: { fontSize: F.md, color: C.sub, fontWeight: "600" },
+  tabTextOn: { color: C.ink, fontWeight: "800" },
+  badge: { minWidth: 18, paddingHorizontal: 5, borderRadius: 9, overflow: "hidden", backgroundColor: "#E5484D", color: "#fff", fontSize: 11, fontWeight: "800", textAlign: "center" },
+  adminChip: { paddingHorizontal: 12, paddingVertical: 6, borderRadius: 999, backgroundColor: C.ink },
+  adminChipText: { color: "#fff", fontSize: F.xs, fontWeight: "800" },
+  unreadDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: C.brand, marginTop: 6 },
+  pendingBar: { padding: 12, borderTopLeftRadius: 14, borderTopRightRadius: 14, backgroundColor: "#FFF8E6", borderWidth: 1, borderColor: "#F2D48A", borderBottomWidth: 0 },
+  pendingText: { fontSize: F.sm, fontWeight: "700", color: "#8A5A00" },
+  claimRow: { flexDirection: "row", alignItems: "center", gap: 10, padding: 14, marginBottom: 8, borderRadius: 14, backgroundColor: C.card, borderWidth: 1, borderColor: C.line },
+  claimItem: { fontSize: F.md, fontWeight: "700", color: C.ink },
+  step: { fontSize: F.sm, fontWeight: "800" },
 });

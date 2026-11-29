@@ -8,7 +8,7 @@ import { useSyncExternalStore } from "react";
 import { apiLogin, apiSignup, apiLostFound, apiMe, apiReadNotices, IS_MOCK, setToken } from "./api";
 import { MOCK_ITEMS } from "./mock-data";
 import { loadSession, saveSession } from "./session";
-import type { FoundItem, LostItem, Notice, SignupForm, User } from "./types";
+import type { FoundItem, LostItem, Notice, SignupForm, User, MyClaimRow } from "./types";
 
 interface AppState {
   user: User | null;
@@ -17,9 +17,10 @@ interface AppState {
   notices: Notice[];
   version: number; // 습득물이 바뀔 때마다 +1 (홈 숫자·목록 새로 고침용)
   meError: string; // 마이페이지를 못 불러왔을 때 이유 (조용히 넘기지 않고 화면에 보여 준다)
+  claims: MyClaimRow[]; // 내가 [제 물건이에요]를 누른 기록
 }
 
-let state: AppState = { user: null, myItems: [], lost: [], notices: [], version: 0, meError: "" };
+let state: AppState = { user: null, myItems: [], lost: [], notices: [], claims: [], version: 0, meError: "" };
 const listeners = new Set<() => void>();
 
 function set(patch: Partial<AppState>) {
@@ -68,7 +69,7 @@ export async function signup(f: SignupForm) {
 export function logout() {
   setToken(null);
   saveSession(null);
-  set({ user: null, myItems: [], lost: [], notices: [] });
+  set({ user: null, myItems: [], lost: [], notices: [], claims: [] });
 }
 
 /** 앱을 켤 때 한 번: 저장해 둔 로그인이 있으면 이어서 (토큰이 만료됐으면 refreshMe 가 로그아웃) */
@@ -86,7 +87,7 @@ export async function refreshMe() {
   if (IS_MOCK || !state.user) return;
   try {
     const me = await apiMe();
-    set({ user: me.user, myItems: me.myItems, lost: me.lost, notices: me.notices, version: state.version + 1, meError: "" });
+    set({ user: me.user, myItems: me.myItems, lost: me.lost, notices: me.notices, claims: me.claims ?? [], version: state.version + 1, meError: "" });
   } catch (e) {
     const msg = String((e as Error).message);
     if (msg.includes("로그인이 필요")) return logout(); // 토큰이 만료·위조

@@ -198,7 +198,7 @@ export function LoginForm({ onDone }: { onDone?: () => void }) {
       <Text style={st.lead}>로그인하면 잃어버린 물건을 등록해 두고, 비슷한 물건이 들어오면 알림을 받을 수 있어요.</Text>
 
       <View style={st.form}>
-        <Field label="아이디" value={loginId} onChangeText={setLoginId} placeholder="아이디" autoCapitalize="none" returnKeyType="next" />
+        <Field label="아이디 또는 이메일" value={loginId} onChangeText={setLoginId} placeholder="아이디 또는 가입한 이메일" autoCapitalize="none" returnKeyType="next" />
         <PasswordField label="비밀번호" value={pw} onChangeText={setPw} placeholder="비밀번호" returnKeyType="go" onSubmitEditing={submit} />
         {!!error && <Text style={st.error}>{error}</Text>}
         <Button title={busy ? "로그인 중…" : "로그인"} disabled={!ok || busy} onPress={submit} style={{ marginTop: 4 }} />

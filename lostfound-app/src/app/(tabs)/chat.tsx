@@ -165,6 +165,7 @@ export default function ChatScreen() {
   async function onQuick(q: QuickReply) {
     if (q.action === "pick_photo") return pickPhoto();
     if (q.action === "go_mypage") return router.push("/my");
+    if (q.action === "open_item" && q.params?.id) return router.push({ pathname: "/item/[id]", params: { id: String(q.params.id), sn: "1" } });
     if (q.action === "open_items") return router.push({ pathname: "/items", params: { ...(q.params ?? {}), t: String(Date.now()) } });
     if (q.action === "use_location") {
       const perm = await Location.requestForegroundPermissionsAsync();

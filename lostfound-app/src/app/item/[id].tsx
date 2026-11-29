@@ -9,33 +9,33 @@ import { router, useLocalSearchParams } from "expo-router";
 import { useEffect, useMemo, useState } from "react";
 import { ActivityIndicator, Linking, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import LeafletMap from "@/components/LeafletMap";
+import { ClaimBox, FinderBox, LockedNote, ReportBox } from "@/components/OwnerFlow";
 import { Button, SourceBadge, StatusBadge, Thumb } from "@/components/ui";
-import { apiClaim, apiReportItem, getItem, IS_MOCK } from "@/lib/api";
-import { useApp } from "@/lib/store";
+import { apiReportItem, getItem, IS_MOCK } from "@/lib/api";
 import { ddayText, deadlineOf, directionsUrl, OFFICE_HOURS, relDate, timeText } from "@/lib/format";
 import { pathHtml } from "@/lib/mapHtml";
+import { useApp } from "@/lib/store";
 import { C, F } from "@/lib/theme";
-import type { ClaimResult, FoundItemDetail } from "@/lib/types";
-import { ask, notify } from "@/lib/dialog";
+import type { FoundItemDetail } from "@/lib/types";
+import { notify } from "@/lib/dialog";
 
 export default function ItemScreen() {
   const { id, sn } = useLocalSearchParams<{ id: string; sn?: string }>();
   const [item, setItem] = useState<FoundItemDetail | null | undefined>(undefined);
   const [sending, setSending] = useState(false);
-  const loggedIn = useApp((s) => !!s.user);
-  // [제 물건이에요] AI 확인 · [옮겼어요] 입력 칸
-  const [panel, setPanel] = useState<"" | "claim" | "move">("");
-  const [answer, setAnswer] = useState("");
-  const [claim, setClaim] = useState<ClaimResult | null>(null);
+  // [옮겼어요] 입력 칸
+  const [panel, setPanel] = useState<"" | "move">("");
   const [movePlace, setMovePlace] = useState("");
 
   const load = () =>
     getItem(String(id), String(sn ?? "1"))
       .then(setItem)
       .catch(() => setItem(null));
+  // 로그인 정보가 늦게 복원돼도(링크로 바로 들어온 경우) 다시 불러서 '올린 사람/주인' 화면이 맞게 보이도록
+  const userId = useApp((s) => s.user?.id);
   useEffect(() => {
     load();
-  }, [id, sn]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [id, sn, userId]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const path = item?.path ?? [];
   const mapHtml = useMemo(() => (path.length ? pathHtml({ points: path, name: item?.fdPrdtNm ?? "" }) : ""), [item]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -85,62 +85,6 @@ export default function ItemScreen() {
     report("moved", { place, ...coords });
   }
 
-  const vtype = item.verify ?? "contents";
-  const HINT = {
-    contents: { what: "이 물건만의 특징", ex: "예: 안에 신구대 학생증이 있어요 / 카드 3장 / 안쪽 주머니에 영수증" },
-    phone: { what: "휴대폰 케이스·잠금화면 특징", ex: "예: 투명 케이스 안에 사진 / 잠금화면이 강아지 사진 / 뒷면에 그립톡" },
-    onsite: { what: "", ex: "" },
-  }[vtype];
-
-  async function startClaim() {
-    if (IS_MOCK) return notify("예시 모드", "서버를 연결하면 AI가 확인해요.");
-    if (!loggedIn) return ask("로그인이 필요해요", "로그인하면 '제 물건이에요'를 누를 수 있어요.", "로그인하러 가기", () => router.push("/my"));
-    setClaim(null);
-    setAnswer("");
-    if (panel === "claim") return setPanel("");
-    setPanel("claim");
-    if (vtype === "onsite") {
-      // 이어폰류: 글로 확인하지 않고 현장 확인 안내를 받는다
-      try {
-        setClaim(await apiClaim({ id: item!.atcId }));
-      } catch (e) {
-        notify("확인하지 못했어요", (e as Error).message);
-      }
-    }
-  }
-
-  /** 이어폰류: 현장에서 휴대폰과 연결해 보고 내 것이 맞았을 때 */
-  function pickedUp() {
-    ask("찾으셨나요?", "내 휴대폰에 연결된 걸 확인했다면 '주인 찾음'으로 바꿀게요.", "네, 찾았어요", async () => {
-      setSending(true);
-      try {
-        setClaim(await apiClaim({ id: item!.atcId, picked: true }));
-        load();
-      } catch (e) {
-        notify("처리하지 못했어요", (e as Error).message);
-      } finally {
-        setSending(false);
-      }
-    });
-  }
-
-  /** AI 본인 확인: 1차는 특징 설명, AI 가 질문하면 2차로 그 답 */
-  async function submitClaim() {
-    const a = answer.trim();
-    if (a.length < (claim?.result === "question" ? 1 : 4)) return notify("조금 더 자세히 적어 주세요", "예: 안에 학생증이 있어요 / 뒷면에 곰돌이 스티커");
-    setSending(true);
-    try {
-      const r = claim?.result === "question" && claim.ticket ? await apiClaim({ ticket: claim.ticket, answer2: a }) : await apiClaim({ id: item!.atcId, answer: a });
-      setClaim(r);
-      setAnswer("");
-      if (r.result === "approved" || r.result === "pending") load();
-    } catch (e) {
-      notify("확인하지 못했어요", (e as Error).message);
-    } finally {
-      setSending(false);
-    }
-  }
-
   return (
     <ScrollView style={{ backgroundColor: C.bg }} contentContainerStyle={{ padding: 16, paddingBottom: 40 }}>
       <Thumb item={item} size="full" />
@@ -152,8 +96,8 @@ export default function ItemScreen() {
       <Text style={st.h1}>{item.fdPrdtNm}</Text>
       <Text style={st.sub}>{item.prdtClNm}</Text>
 
-      {/* 가장 중요한 정보 */}
-      <View style={st.where}>
+      {/* 가장 중요한 정보 (사용자 제보는 주인 확인 전엔 대략 위치만) */}
+      {isUser && !item.canSeeLocation ? <LockedNote item={item} /> : <View style={st.where}>
         <Text style={st.label}>{isUser ? "지금 물건이 있는 곳" : "보관 장소"}</Text>
         <Text style={st.whereText}>{isUser ? item.currentPlace : item.depPlace}</Text>
         {!isUser && <Text style={st.hours}>🕘 {OFFICE_HOURS}</Text>}
@@ -164,7 +108,7 @@ export default function ItemScreen() {
           <Button title="🧭 길찾기" kind="line" style={{ flex: 1 }} onPress={() => Linking.openURL(goUrl)} />
         </View>
         {!isUser && item.tel ? <Text style={st.hours}>{item.tel}</Text> : null}
-      </View>
+      </View>}
 
       {/* 보관 기한 (경찰서·기관 물건) */}
       {deadline && item.status === "보관중" && (
@@ -209,78 +153,25 @@ export default function ItemScreen() {
         </View>
       ) : null}
 
-      {/* AI 확인 결과 */}
-      {claim && claim.result !== "question" && claim.result !== "onsite" && (
-        <View style={[st.result, claim.result === "approved" ? st.resultOk : claim.result === "rejected" ? st.resultNo : null]}>
-          <Text style={st.resultTitle}>
-            {claim.result === "approved" ? "✅ 주인으로 확인됐어요" : claim.result === "rejected" ? "확인하지 못했어요" : "운영자가 확인할게요"}
-          </Text>
-          <Text style={st.noteText}>{claim.message}</Text>
-          {claim.result === "approved" && claim.lat != null && claim.lng != null && (
-            <Button title="🧭 찾으러 가기 (길찾기)" style={{ marginTop: 10 }} onPress={() => Linking.openURL(directionsUrl(claim.place ?? placeName, claim.lat!, claim.lng!))} />
-          )}
+      {/* 주인 찾기: 올린 사람에게는 들어온 요청, 그 밖의 사람에게는 [제 물건이에요] */}
+      {isUser && <FinderBox item={item} reload={load} />}
+      {isUser && !item.isReporter && <ClaimBox item={item} reload={load} />}
+      {isUser && item.status === "주인 찾음" && !item.myClaim && (
+        <View style={st.note}>
+          <Text style={st.noteText}>주인을 찾은 물건이에요. 🎉</Text>
         </View>
       )}
 
-      {isUser && (item.status === "확인 중" || item.status === "주인 찾음") && !claim && (
-        <View style={st.note}>
-          <Text style={st.noteText}>
-            {item.status === "확인 중" ? "주인이라는 분이 나타나서 확인하고 있어요. 확인이 끝날 때까지 목록에서 잠시 숨겨져요." : "주인을 찾은 물건이에요. 🎉"}
-          </Text>
-        </View>
-      )}
-      {isUser && item.status !== "확인 중" && item.status !== "주인 찾음" && (
+      {/* 위치를 아는 사람만: 아직 있어요 / 없어요 / (올린 사람) 옮겼어요 */}
+      {isUser && item.canSeeLocation && item.status !== "주인 찾음" && (
         <View style={{ gap: 8, marginTop: 18 }}>
-          <Button title="🙋 제 물건이에요" disabled={sending} onPress={startClaim} />
-          {panel === "claim" && vtype === "onsite" && (
-            <View style={st.panel}>
-              <Text style={st.panelTitle}>🎧 현장에서 확인해요</Text>
-              {claim?.result === "onsite" ? (
-                <>
-                  <Text style={st.noteText}>{claim.message}</Text>
-                  <Text style={st.example}>안드로이드는 설정 → 블루투스에서 내 이어폰 이름이 보이면 연결해 보세요.</Text>
-                  <Button title="🧭 물건 있는 곳으로 길찾기" onPress={() => Linking.openURL(claim.lat != null && claim.lng != null ? directionsUrl(claim.place ?? placeName, claim.lat, claim.lng!) : goUrl)} />
-                  <Button title="✅ 연결 확인하고 찾았어요" kind="line" disabled={sending} onPress={pickedUp} />
-                </>
-              ) : (
-                <ActivityIndicator color={C.brand} />
-              )}
-            </View>
-          )}
-          {panel === "claim" && vtype !== "onsite" && (
-            <View style={st.panel}>
-              {claim?.result === "question" ? (
-                <>
-                  <Text style={st.panelTitle}>🤖 AI가 하나만 더 물어볼게요</Text>
-                  <Text style={st.question}>{claim.question}</Text>
-                </>
-              ) : (
-                <>
-                  <Text style={st.panelTitle}>🤖 AI 본인 확인</Text>
-                  <Text style={st.noteText}>
-                    목록에 안 나온 <Text style={{ fontWeight: "800" }}>{HINT.what}</Text>을 적어 주세요. 주운 분이 남긴 확인 정보, 내가 먼저 등록한 잃어버린 물건과 비교해서 AI가 바로 판단해요.
-                  </Text>
-                  <Text style={st.example}>{HINT.ex}</Text>
-                </>
-              )}
-              <TextInput
-                value={answer}
-                onChangeText={setAnswer}
-                multiline
-                placeholder={claim?.result === "question" ? "답을 적어 주세요" : HINT.what}
-                placeholderTextColor={C.faint}
-                style={st.input}
-                maxLength={300}
-              />
-              <Button title={sending ? "AI가 확인하는 중…" : claim?.result === "question" ? "답 보내기" : "AI에게 확인받기"} disabled={sending} onPress={submitClaim} />
-              <Text style={st.small}>한 물건에 2번까지 요청할 수 있어요. 확인되면 다른 사람이 가져가지 않게 목록에서 숨겨요.</Text>
-            </View>
-          )}
           <View style={{ flexDirection: "row", gap: 8 }}>
             <Button title="아직 여기 있어요" kind="line" style={{ flex: 1 }} disabled={sending} onPress={() => report("here")} />
             <Button title="현장에 없어요" kind="line" style={{ flex: 1 }} disabled={sending} onPress={() => report("gone")} />
           </View>
-          <Button title="📦 다른 곳으로 옮겼어요" kind="line" disabled={sending} onPress={() => setPanel(panel === "move" ? "" : "move")} />
+          {item.isReporter && (
+            <Button title="📦 다른 곳으로 옮겼어요" kind="line" disabled={sending} onPress={() => setPanel(panel === "move" ? "" : "move")} />
+          )}
           {panel === "move" && (
             <View style={st.panel}>
               <Text style={st.panelTitle}>어디로 옮기셨어요?</Text>
@@ -326,6 +217,7 @@ export default function ItemScreen() {
           })}
         </View>
       ) : null}
+      <ReportBox item={item} />
     </ScrollView>
   );
 }

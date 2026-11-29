@@ -1,170 +1,116 @@
 /**
  * 운영자 페이지 (role = admin 만)
- *   이제 [제 물건이에요]는 AI 가 자동으로 확인한다 → 운영자는 상주할 필요 없이 '기록'을 보고 필요할 때만 손댄다
- *   1. 운영 통계: AI 판정 수, 매칭·알림, 지도·사진 준비 현황, 경찰청 수집 상태, 최근 2주
- *   2. 확인 기다리는 물건: AI 를 못 쓸 때(Bedrock 오류)만 여기로 온다 → [✅ 찾음] / [↩️ 못찾음]
- *   3. 최근 처리 기록: AI 가 왜 그렇게 판단했는지(이유·점수·주인이 적은 답) + 잘못 승인했으면 [되돌리기]
+ *   대시보드 · 확인 요청 · 물건 · 신고 · 회원 · 작업 기록
+ *   모든 작업은 기록에 남고 [되돌리기] 할 수 있다. 되돌린 것도 다시 [되돌리기] 하면 '다시 하기'
  */
-import { useFocusEffect } from "expo-router";
-import { useCallback, useState } from "react";
-import { ActivityIndicator, RefreshControl, ScrollView, StyleSheet, Text, View } from "react-native";
-import { Button, ItemCard } from "@/components/ui";
-import { apiAdminClaims, apiAdminStats, apiReopenClaim, apiResolveClaim } from "@/lib/api";
+import { router } from "expo-router";
+import { useCallback, useEffect, useState } from "react";
+import { ActivityIndicator, Pressable, RefreshControl, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+import { Button, Chip } from "@/components/ui";
+import { admin, apiAdminClaims, apiAdminStats } from "@/lib/api";
 import { ask, notify } from "@/lib/dialog";
 import { timeText } from "@/lib/format";
 import { useApp } from "@/lib/store";
 import { C, F } from "@/lib/theme";
-import type { AdminStats, Claim } from "@/lib/types";
+import type { AdminItemRow, AdminLog, AdminReport, AdminStats, AdminUser, Claim } from "@/lib/types";
+
+type Tab = "home" | "claims" | "items" | "reports" | "users" | "log";
+const TABS: [Tab, string][] = [
+  ["home", "대시보드"],
+  ["claims", "확인 요청"],
+  ["items", "물건"],
+  ["reports", "신고"],
+  ["users", "회원"],
+  ["log", "작업 기록"],
+];
+
+/** 작업 실행 → 결과 알림 (되돌리기 안내) → 새로 고침 */
+function run(p: Promise<unknown>, done: () => void, okText = "처리했어요") {
+  p.then(() => {
+    notify(okText, "작업 기록 탭에서 되돌릴 수 있어요.");
+    done();
+  }).catch((e) => notify("처리하지 못했어요", (e as Error).message));
+}
 
 export default function AdminScreen() {
-  const isAdmin = useApp((s) => s.user?.role === "admin");
-  const [data, setData] = useState<{ waiting: Claim[]; done: Claim[] } | null>(null);
+  const user = useApp((s) => s.user);
+  const [tab, setTab] = useState<Tab>("home");
   const [stats, setStats] = useState<AdminStats | null>(null);
-  const [error, setError] = useState("");
-  const [busyId, setBusyId] = useState("");
-  const [refreshing, setRefreshing] = useState(false);
+  useEffect(() => {
+    if (user?.role === "admin") apiAdminStats().then(setStats).catch(() => {});
+  }, [user, tab]);
 
-  const load = useCallback(async () => {
-    setError("");
-    try {
-      const [c, s] = await Promise.all([apiAdminClaims(), apiAdminStats().catch(() => null)]);
-      setData(c);
-      setStats(s);
-    } catch (e) {
-      setError((e as Error).message);
-    }
-  }, []);
-
-  useFocusEffect(
-    useCallback(() => {
-      if (isAdmin) load();
-    }, [isAdmin, load]),
-  );
-
-  function resolve(c: Claim, result: "found" | "notfound") {
-    const name = `${c.item.clrNm ?? ""} ${c.item.fdPrdtNm}`.trim();
-    ask(
-      result === "found" ? "찾음으로 처리할까요?" : "못찾음으로 처리할까요?",
-      result === "found"
-        ? `‘${name}’을 주인 찾음으로 바꾸고 목록에서 뺄게요. (기록은 남아요)`
-        : `‘${name}’을 다시 목록에 보이게 할게요.`,
-      result === "found" ? "찾음" : "못찾음",
-      async () => {
-        setBusyId(c.id);
-        try {
-          await apiResolveClaim(c.id, result);
-          await load();
-        } catch (e) {
-          notify("처리하지 못했어요", (e as Error).message);
-        } finally {
-          setBusyId("");
-        }
-      },
-    );
-  }
-
-  function reopen(c: Claim) {
-    ask("되돌릴까요?", "AI가 '주인 맞음'으로 처리한 것을 취소하고, 물건을 다시 목록에 보이게 할게요.", "되돌리기", async () => {
-      setBusyId(c.id);
-      try {
-        await apiReopenClaim(c.id);
-        await load();
-      } catch (e) {
-        notify("되돌리지 못했어요", (e as Error).message);
-      } finally {
-        setBusyId("");
-      }
-    });
-  }
-
-  if (!isAdmin) {
+  if (user?.role !== "admin") {
     return (
       <View style={st.center}>
-        <Text style={st.empty}>운영자만 볼 수 있어요.</Text>
+        <Text style={st.muted}>운영자만 볼 수 있어요.</Text>
       </View>
     );
   }
+  const t = stats?.totals ?? {};
+  const badge: Partial<Record<Tab, number>> = { claims: t.claims_open, reports: t.reports_open };
 
   return (
-    <ScrollView
-      style={{ backgroundColor: C.bg }}
-      contentContainerStyle={{ padding: 16, paddingBottom: 40 }}
-      refreshControl={<RefreshControl refreshing={refreshing} onRefresh={async () => { setRefreshing(true); await load(); setRefreshing(false); }} />}
-    >
-      <Text style={st.lead}><Text style={{ fontWeight: "800" }}>[제 물건이에요]</Text>는 AI가 자동으로 확인해요. 여기서는 기록을 보고, AI를 못 쓸 때 온 요청만 처리하면 돼요.</Text>
-      {!!error && <Text style={st.error}>{error}</Text>}
-
-      {stats && <StatsBlock s={stats} />}
-
-      <View style={st.head}>
-        <Text style={st.h2}>확인 기다리는 물건</Text>
-        {data && <Text style={st.count}>{data.waiting.length}건</Text>}
-      </View>
-
-      {!data && !error ? (
-        <ActivityIndicator color={C.brand} style={{ marginTop: 24 }} />
-      ) : data && data.waiting.length === 0 ? (
-        <View style={st.emptyBox}>
-          <Text style={st.empty}>지금은 확인할 요청이 없어요.</Text>
-        </View>
-      ) : (
-        data?.waiting.map((c) => (
-          <View key={c.id} style={st.card}>
-            <ItemCard item={c.item} />
-            <View style={st.who}>
-              <Text style={st.whoLine}>🙋 요청한 사람: <Text style={st.strong}>{c.claimer.name}</Text> ({c.claimer.loginId})</Text>
-              <Text style={st.whoLine}>📷 처음 제보한 사람: <Text style={st.strong}>{c.reporter ?? "익명"}</Text></Text>
-              <Text style={st.whoLine}>🕒 요청한 때: {timeText(c.claimedAt)}</Text>
-            </View>
-            <View style={{ flexDirection: "row", gap: 8 }}>
-              <Button title="✅ 찾음" style={{ flex: 1 }} disabled={busyId === c.id} onPress={() => resolve(c, "found")} />
-              <Button title="↩️ 못찾음" kind="line" style={{ flex: 1 }} disabled={busyId === c.id} onPress={() => resolve(c, "notfound")} />
-            </View>
-          </View>
-        ))
-      )}
-
-      {!!data?.done.length && (
-        <>
-          <View style={[st.head, { marginTop: 28 }]}>
-            <Text style={st.h2}>최근 처리 기록</Text>
-          </View>
-          {data.done.map((c) => (
-            <View key={c.id} style={st.doneCard}>
-              <View style={st.doneRow}>
-                <Text style={[st.doneBadge, c.status === "찾음" ? { color: C.ok } : { color: C.sub }]}>{c.status === "찾음" ? "주인 맞음" : "아님"}</Text>
-                <Text style={st.by}>{c.ai?.by === "ai" ? `🤖 AI${c.ai.score != null ? ` ${Math.round(c.ai.score * 100)}점` : ""}` : c.ai?.by === "onsite" ? "📍 현장 확인" : "👤 운영자"}</Text>
-                <Text style={st.doneText} numberOfLines={1}>
-                  {`${c.item.clrNm ?? ""} ${c.item.fdPrdtNm}`.trim()} · {c.claimer.name}
-                </Text>
-                <Text style={st.doneTime}>{c.resolvedAt ? timeText(c.resolvedAt) : ""}</Text>
-              </View>
-              {!!c.ai?.answer && <Text style={st.aiLine}>💬 주인이 적은 특징: “{c.ai.answer}”</Text>}
-              {!!c.ai?.question && <Text style={st.aiLine}>❓ AI 질문: {c.ai.question} → “{c.ai.answer2}”</Text>}
-              {!!c.ai?.reason && <Text style={st.aiLine}>🧠 판단 이유: {c.ai.reason}</Text>}
-              {c.status === "찾음" && (c.ai?.by === "ai" || c.ai?.by === "onsite") && (
-                <Button title="↩️ 되돌리기 (다시 목록에)" kind="line" disabled={busyId === c.id} onPress={() => reopen(c)} />
-              )}
-            </View>
-          ))}
-        </>
-      )}
-    </ScrollView>
+    <View style={{ flex: 1, backgroundColor: C.bg }}>
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} style={st.tabBar} contentContainerStyle={st.tabs}>
+        {TABS.map(([k, label]) => (
+          <Pressable key={k} onPress={() => setTab(k)} style={[st.tab, tab === k && st.tabOn]} accessibilityRole="tab">
+            <Text style={[st.tabText, tab === k && st.tabTextOn]}>{label}</Text>
+            {!!badge[k] && <Text style={st.badge}>{badge[k]}</Text>}
+          </Pressable>
+        ))}
+      </ScrollView>
+      {tab === "home" && <Dashboard stats={stats} go={setTab} reload={() => apiAdminStats().then(setStats)} />}
+      {tab === "claims" && <ClaimsTab />}
+      {tab === "items" && <ItemsTab />}
+      {tab === "reports" && <ReportsTab />}
+      {tab === "users" && <UsersTab />}
+      {tab === "log" && <LogTab />}
+    </View>
   );
 }
 
-function StatsBlock({ s }: { s: AdminStats }) {
-  const t = s.totals;
-  const boxes: [string, number][] = [
-    ["AI 승인", t.ai_ok], ["AI 거절", t.ai_no], ["현장 확인", t.onsite_done], ["운영자 처리", t.admin_done],
-    ["찾는 중 분실물", t.lost_active], ["찾음 처리", t.lost_found], ["7일 매칭", t.matches_7d],
-    ["7일 알림", t.notices_7d], ["푸시 구독", t.push_subs], ["가입자", t.users],
-    ["보관 중 습득물", t.live_items], ["지도에 표시", t.on_map], ["사진 임베딩", t.embedded],
-  ];
-  const max = Math.max(1, ...s.daily.map((d) => Math.max(d.lost, d.found, d.matches)));
+/* ───── 공통 ───── */
+function Page({ loading, reload, children }: { loading: boolean; reload: () => void; children: React.ReactNode }) {
   return (
-    <View style={{ marginTop: 16, gap: 10 }}>
-      <Text style={st.h2}>운영 통계</Text>
+    <ScrollView contentContainerStyle={{ padding: 16, gap: 10, paddingBottom: 40 }} refreshControl={<RefreshControl refreshing={loading} onRefresh={reload} />}>
+      {children}
+    </ScrollView>
+  );
+}
+const Empty = ({ text }: { text: string }) => <Text style={[st.muted, { textAlign: "center", marginTop: 30 }]}>{text}</Text>;
+const Mini = ({ title, kind = "line", onPress }: { title: string; kind?: "line" | "solid" | "danger"; onPress: () => void }) => (
+  <Pressable onPress={onPress} style={[st.mini, kind === "solid" && st.miniSolid, kind === "danger" && st.miniDanger]} accessibilityRole="button">
+    <Text style={[st.miniText, kind === "solid" && { color: "#fff" }, kind === "danger" && { color: "#C62828" }]}>{title}</Text>
+  </Pressable>
+);
+const openItem = (id: string) => router.push({ pathname: "/item/[id]", params: { id, sn: "1" } });
+
+/* ───── 대시보드 ───── */
+function Dashboard({ stats, go, reload }: { stats: AdminStats | null; go: (t: Tab) => void; reload: () => void }) {
+  if (!stats) return <ActivityIndicator style={{ marginTop: 40 }} color={C.brand} />;
+  const t = stats.totals;
+  const todo: [string, number, Tab][] = [
+    ["처리할 확인 요청", t.claims_open, "claims"],
+    ["주운 분 답 기다리는 요청", t.claims_wait_finder, "claims"],
+    ["처리할 신고", t.reports_open, "reports"],
+  ];
+  const boxes: [string, number][] = [
+    ["주인에게 돌아간 물건", t.returned], ["찾는 중 분실물", t.lost_active], ["사용자 제보", t.user_items],
+    ["7일 매칭 알림", t.matches_7d], ["AI 확인 거절", t.ai_no], ["숨김·삭제 물건", t.hidden_items],
+    ["가입자", t.users], ["정지 회원", t.banned], ["푸시 구독", t.push_subs],
+  ];
+  const max = Math.max(1, ...stats.daily.map((d) => Math.max(d.lost, d.found, d.matches, d.returned ?? 0)));
+  return (
+    <Page loading={false} reload={reload}>
+      <Text style={st.h2}>할 일</Text>
+      {todo.map(([label, n, tab]) => (
+        <Pressable key={label} onPress={() => go(tab)} style={st.todo}>
+          <Text style={st.todoLabel}>{label}</Text>
+          <Text style={[st.todoN, n > 0 && { color: "#C62828" }]}>{n}</Text>
+        </Pressable>
+      ))}
+      <Text style={[st.h2, { marginTop: 8 }]}>운영 현황</Text>
       <View style={st.grid}>
         {boxes.map(([k, v]) => (
           <View key={k} style={st.box}>
@@ -173,14 +119,17 @@ function StatsBlock({ s }: { s: AdminStats }) {
           </View>
         ))}
       </View>
-      <View style={st.chart}>
-        <Text style={st.chartTitle}>최근 2주 · <Text style={{ color: "#E08600" }}>■</Text> 분실 등록 <Text style={{ color: C.brand }}>■</Text> 습득 제보 <Text style={{ color: C.ok }}>■</Text> 매칭</Text>
+      <View style={st.card}>
+        <Text style={st.small}>
+          최근 2주 · <Text style={{ color: "#E08600" }}>■</Text> 분실 <Text style={{ color: C.brand }}>■</Text> 제보 <Text style={{ color: C.ok }}>■</Text> 매칭{" "}
+          <Text style={{ color: "#7C3AED" }}>■</Text> 돌려줌
+        </Text>
         <View style={st.cols}>
-          {s.daily.map((d) => (
+          {stats.daily.map((d) => (
             <View key={d.day} style={st.col}>
               <View style={st.colBars}>
-                {[[d.lost, "#E08600"], [d.found, C.brand], [d.matches, C.ok]].map(([v, c], i) => (
-                  <View key={i} style={{ width: 4, height: Math.max(2, ((v as number) / max) * 80), backgroundColor: c as string, borderRadius: 2 }} />
+                {[[d.lost, "#E08600"], [d.found, C.brand], [d.matches, C.ok], [d.returned ?? 0, "#7C3AED"]].map(([v, c], i) => (
+                  <View key={i} style={{ width: 3, height: Math.max(2, ((v as number) / max) * 70), backgroundColor: c as string, borderRadius: 2 }} />
                 ))}
               </View>
               <Text style={st.colLabel}>{d.day.slice(8)}</Text>
@@ -188,45 +137,318 @@ function StatsBlock({ s }: { s: AdminStats }) {
           ))}
         </View>
       </View>
-      {s.sync.map((x) => (
-        <Text key={x.source} style={st.sync}>
-          📥 {x.source === "portal" ? "포털기관" : "경찰청"} 수집: {x.lastRunAt ? timeText(x.lastRunAt) : "아직"} · {x.lastDate ?? "-"}까지
-          {x.error ? `  ⚠️ ${x.error.slice(0, 60)}` : ""}
-        </Text>
+      <View style={st.card}>
+        <Text style={st.cardTitle}>경찰청 수집</Text>
+        {stats.sync.map((x) => (
+          <Text key={x.source} style={st.small}>
+            {x.source === "portal" ? "포털기관" : "경찰청"}: {x.lastRunAt ? timeText(x.lastRunAt) : "아직"} · {x.lastDate ?? "-"}까지{x.error ? `  ⚠️ ${x.error.slice(0, 60)}` : ""}
+          </Text>
+        ))}
+        <Button title="지금 수집하기" kind="line" onPress={() => admin.sync().then((r) => notify(r.message)).catch((e) => notify("실행하지 못했어요", (e as Error).message))} />
+      </View>
+    </Page>
+  );
+}
+
+/* ───── 확인 요청 ───── */
+function ClaimsTab() {
+  const [data, setData] = useState<{ waiting: Claim[]; done: Claim[] } | null>(null);
+  const [loading, setLoading] = useState(false);
+  const load = useCallback(() => {
+    setLoading(true);
+    apiAdminClaims().then(setData).catch((e) => notify("불러오지 못했어요", (e as Error).message)).finally(() => setLoading(false));
+  }, []);
+  useEffect(load, [load]);
+  const act = (c: Claim, action: "approve" | "reject" | "complete" | "reopen", title: string) =>
+    ask(title, `${c.item.clrNm ?? ""} ${c.item.fdPrdtNm} · ${c.claimer.name}`, "확인", () => run(admin.claimAction(c.id, action), load));
+  if (!data) return <ActivityIndicator style={{ marginTop: 40 }} color={C.brand} />;
+  return (
+    <Page loading={loading} reload={load}>
+      <Text style={st.h2}>진행 중 {data.waiting.length}</Text>
+      {data.waiting.length === 0 && <Empty text="진행 중인 요청이 없어요." />}
+      {data.waiting.map((c) => (
+        <View key={c.id} style={st.card}>
+          <ClaimHead c={c} />
+          <Text style={st.small}>
+            {c.finderOk === null ? "⏳ 주운 분 확인 기다리는 중" : c.finderOk ? "✅ 주운 분이 맞다고 함 · 전달 대기" : "❌ 주운 분이 아니라고 함"}
+          </Text>
+          <View style={st.actions}>
+            {c.finderOk !== true && <Mini title="주인 맞음 (위치 공개)" kind="solid" onPress={() => act(c, "approve", "주인으로 인정할까요?")} />}
+            <Mini title="전달 완료" onPress={() => act(c, "complete", "전달 완료로 처리할까요?")} />
+            <Mini title="주인 아님" kind="danger" onPress={() => act(c, "reject", "주인이 아니라고 처리할까요?")} />
+          </View>
+        </View>
       ))}
-    </View>
+      <Text style={[st.h2, { marginTop: 12 }]}>최근 처리</Text>
+      {data.done.map((c) => (
+        <View key={c.id} style={st.card}>
+          <ClaimHead c={c} />
+          <Text style={st.small}>
+            {c.status === "찾음" ? `🎉 전달 완료${c.handedBy ? ` (${({ finder: "주운 분 코드 확인", owner: "주인이 받음", admin: "운영자" } as Record<string, string>)[c.handedBy] ?? c.handedBy})` : ""}` : "확인 안 됨"} ·{" "}
+            {c.resolvedAt ? timeText(c.resolvedAt) : ""}
+          </Text>
+          <View style={st.actions}>
+            <Mini title="다시 진행" onPress={() => act(c, "reopen", "다시 진행 중으로 돌릴까요?")} />
+          </View>
+        </View>
+      ))}
+    </Page>
+  );
+}
+
+function ClaimHead({ c }: { c: Claim }) {
+  return (
+    <>
+      <Pressable onPress={() => openItem(c.item.atcId)}>
+        <Text style={st.cardTitle}>
+          {`${c.item.clrNm ?? ""} ${c.item.fdPrdtNm}`.trim()} <Text style={st.link}>보기 ›</Text>
+        </Text>
+      </Pressable>
+      <Text style={st.small}>
+        요청 {c.claimer.name}({c.claimer.loginId}) · 제보 {c.reporter ?? "-"} · {timeText(c.claimedAt)}
+      </Text>
+      {!!c.secret && <Text style={st.line}>🔒 주운 분이 적은 특징: {c.secret}</Text>}
+      {!!c.secretQuestion && <Text style={st.line}>❓ 질문: {c.secretQuestion}</Text>}
+      {!!c.ai?.answer && <Text style={st.line}>💬 답: “{c.ai.answer}”</Text>}
+      {!!c.ai?.question && (
+        <Text style={st.line}>
+          ➕ AI 추가 질문: {c.ai.question} → “{c.ai.answer2}”
+        </Text>
+      )}
+      {!!c.ai?.reason && (
+        <Text style={st.line}>
+          🤖 {c.ai.by === "ai" ? "AI" : c.ai.by === "onsite" ? "현장 확인" : "운영자"}
+          {c.ai.score != null ? ` ${Math.round(c.ai.score * 100)}점` : ""} · {c.ai.reason}
+        </Text>
+      )}
+    </>
+  );
+}
+
+/* ───── 물건 ───── */
+const ITEM_FILTERS: [string, { status?: string; source?: string }][] = [
+  ["사용자 제보", {}],
+  ["확인 중", { status: "확인 중" }],
+  ["숨김", { status: "숨김" }],
+  ["삭제됨", { status: "삭제됨" }],
+  ["경찰청", { source: "police" }],
+];
+function ItemsTab() {
+  const [rows, setRows] = useState<AdminItemRow[]>([]);
+  const [qText, setQText] = useState("");
+  const [filter, setFilter] = useState(0);
+  const [loading, setLoading] = useState(false);
+  const load = useCallback(() => {
+    setLoading(true);
+    admin
+      .items({ q: qText, ...ITEM_FILTERS[filter][1] })
+      .then((r) => setRows(r.items))
+      .catch((e) => notify("불러오지 못했어요", (e as Error).message))
+      .finally(() => setLoading(false));
+  }, [qText, filter]);
+  useEffect(load, [filter]); // eslint-disable-line react-hooks/exhaustive-deps
+  const act = (it: AdminItemRow, action: "hide" | "unhide" | "delete" | "restore", label: string) =>
+    ask(`${label}할까요?`, `${it.clrNm ?? ""} ${it.fdPrdtNm}`, label, () => run(admin.itemAction(it.atcId, action), load));
+  return (
+    <Page loading={loading} reload={load}>
+      <View style={{ flexDirection: "row", gap: 8 }}>
+        <TextInput value={qText} onChangeText={setQText} onSubmitEditing={load} placeholder="물건·장소·제보자 검색" placeholderTextColor={C.faint} style={st.search} returnKeyType="search" />
+        <Button title="검색" onPress={load} />
+      </View>
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6 }}>
+        {ITEM_FILTERS.map(([label], i) => (
+          <Chip key={label} label={label} on={filter === i} onPress={() => setFilter(i)} />
+        ))}
+      </ScrollView>
+      {rows.length === 0 && !loading && <Empty text="물건이 없어요." />}
+      {rows.map((it) => (
+        <View key={it.atcId} style={st.card}>
+          <Pressable onPress={() => openItem(it.atcId)}>
+            <Text style={st.cardTitle}>
+              {`${it.clrNm ?? ""} ${it.fdPrdtNm}`.trim()} <Text style={st.link}>보기 ›</Text>
+            </Text>
+          </Pressable>
+          <Text style={st.small}>
+            {it.status} · {it.currentPlace} · {it.fdYmd}
+            {it.reporter ? ` · 제보 ${it.reporter}` : ""}
+          </Text>
+          {(it.claims > 0 || it.openReports > 0) && (
+            <Text style={st.line}>
+              확인 요청 {it.claims} · 처리 안 된 신고 <Text style={it.openReports ? { color: "#C62828", fontWeight: "800" } : undefined}>{it.openReports}</Text>
+            </Text>
+          )}
+          <View style={st.actions}>
+            {it.status === "숨김" ? <Mini title="숨김 해제" onPress={() => act(it, "unhide", "숨김 해제")} /> : it.status !== "삭제됨" && <Mini title="숨기기" onPress={() => act(it, "hide", "숨기기")} />}
+            {it.status === "삭제됨" ? <Mini title="복구" kind="solid" onPress={() => act(it, "restore", "복구")} /> : <Mini title="삭제" kind="danger" onPress={() => act(it, "delete", "삭제")} />}
+          </View>
+        </View>
+      ))}
+    </Page>
+  );
+}
+
+/* ───── 신고 ───── */
+function ReportsTab() {
+  const [rows, setRows] = useState<AdminReport[]>([]);
+  const [status, setStatus] = useState("접수");
+  const [loading, setLoading] = useState(false);
+  const load = useCallback(() => {
+    setLoading(true);
+    admin.reports(status).then((r) => setRows(r.reports)).catch((e) => notify("불러오지 못했어요", (e as Error).message)).finally(() => setLoading(false));
+  }, [status]);
+  useEffect(load, [load]);
+  const act = (r: AdminReport, action: "resolve" | "dismiss" | "reopen", hide: boolean, label: string) =>
+    ask(`${label}할까요?`, `${r.item} · ${r.reason}`, label, () => run(admin.reportAction(r.id, action, hide), load));
+  return (
+    <Page loading={loading} reload={load}>
+      <View style={{ flexDirection: "row", gap: 6 }}>
+        {["접수", "처리", "기각", "전체"].map((s) => (
+          <Chip key={s} label={s} on={status === s} onPress={() => setStatus(s)} />
+        ))}
+      </View>
+      {rows.length === 0 && !loading && <Empty text="신고가 없어요." />}
+      {rows.map((r) => (
+        <View key={r.id} style={st.card}>
+          <Pressable onPress={() => r.itemId && openItem(r.itemId)}>
+            <Text style={st.cardTitle}>
+              🚩 {r.reason} <Text style={st.link}>{r.item} ›</Text>
+            </Text>
+          </Pressable>
+          {!!r.detail && <Text style={st.line}>“{r.detail}”</Text>}
+          <Text style={st.small}>
+            {r.by ?? "-"}({r.byLogin ?? "-"}) · {timeText(r.at)} · 물건 상태 {r.itemStatus ?? "-"} · {r.status}
+          </Text>
+          <View style={st.actions}>
+            {r.status === "접수" ? (
+              <>
+                <Mini title="처리" kind="solid" onPress={() => act(r, "resolve", false, "처리")} />
+                <Mini title="처리 + 물건 숨김" onPress={() => act(r, "resolve", true, "처리하고 물건을 숨기기")} />
+                <Mini title="기각" kind="danger" onPress={() => act(r, "dismiss", false, "기각")} />
+              </>
+            ) : (
+              <Mini title="다시 열기" onPress={() => act(r, "reopen", false, "다시 열기")} />
+            )}
+          </View>
+        </View>
+      ))}
+    </Page>
+  );
+}
+
+/* ───── 회원 ───── */
+function UsersTab() {
+  const [rows, setRows] = useState<AdminUser[]>([]);
+  const [qText, setQText] = useState("");
+  const [loading, setLoading] = useState(false);
+  const me = useApp((s) => s.user);
+  const load = useCallback(() => {
+    setLoading(true);
+    admin.users(qText).then((r) => setRows(r.users)).catch((e) => notify("불러오지 못했어요", (e as Error).message)).finally(() => setLoading(false));
+  }, [qText]);
+  useEffect(load, []); // eslint-disable-line react-hooks/exhaustive-deps
+  const act = (u: AdminUser, action: "ban" | "unban" | "make_admin" | "remove_admin", label: string) =>
+    ask(`${u.name}님을 ${label}할까요?`, action === "ban" ? "바로 로그아웃되고 다시 로그인할 수 없어요." : undefined, label, () => run(admin.userAction(u.id, action, "운영 정책 위반"), load));
+  return (
+    <Page loading={loading} reload={load}>
+      <View style={{ flexDirection: "row", gap: 8 }}>
+        <TextInput value={qText} onChangeText={setQText} onSubmitEditing={load} placeholder="닉네임·아이디·이메일" placeholderTextColor={C.faint} style={st.search} returnKeyType="search" />
+        <Button title="검색" onPress={load} />
+      </View>
+      {rows.map((u) => (
+        <View key={u.id} style={[st.card, u.banned && { backgroundColor: "#FFF5F5" }]}>
+          <Text style={st.cardTitle}>
+            {u.name} <Text style={st.small}>({u.loginId || "-"})</Text>
+            {u.role === "admin" ? "  🛠" : ""}
+            {u.banned ? "  ⛔ 정지" : ""}
+          </Text>
+          <Text style={st.small}>
+            {u.email || "이메일 없음"} · 가입 {u.createdAt.slice(0, 10)}
+          </Text>
+          <Text style={st.line}>
+            제보 {u.items} · 분실물 {u.lost} · 확인 요청 {u.claims}
+            {u.failedClaims ? <Text style={{ color: "#C62828" }}> (실패 {u.failedClaims})</Text> : null} · 받은 신고 {u.reportedOnTheirItems}
+          </Text>
+          {me?.id !== u.id && (
+            <View style={st.actions}>
+              {u.banned ? <Mini title="정지 해제" kind="solid" onPress={() => act(u, "unban", "정지 해제")} /> : <Mini title="이용 정지" kind="danger" onPress={() => act(u, "ban", "정지")} />}
+              {u.role === "admin" ? <Mini title="운영자 해제" onPress={() => act(u, "remove_admin", "운영자 해제")} /> : <Mini title="운영자 지정" onPress={() => act(u, "make_admin", "운영자로 지정")} />}
+            </View>
+          )}
+        </View>
+      ))}
+    </Page>
+  );
+}
+
+/* ───── 작업 기록 (되돌리기 / 다시 하기) ───── */
+function LogTab() {
+  const [rows, setRows] = useState<AdminLog[]>([]);
+  const [loading, setLoading] = useState(false);
+  const load = useCallback(() => {
+    setLoading(true);
+    admin.log().then((r) => setRows(r.log)).catch((e) => notify("불러오지 못했어요", (e as Error).message)).finally(() => setLoading(false));
+  }, []);
+  useEffect(load, [load]);
+  return (
+    <Page loading={loading} reload={load}>
+      <Text style={st.small}>모든 운영 작업이 여기에 남아요. [되돌리기]를 누르면 그 작업 전으로 돌아가고, 되돌리기 기록을 다시 되돌리면 원래대로(다시 하기) 돼요.</Text>
+      {rows.length === 0 && !loading && <Empty text="아직 작업 기록이 없어요." />}
+      {rows.map((l) => (
+        <View key={l.id} style={[st.card, l.undone && { opacity: 0.55 }]}>
+          <Text style={st.cardTitle}>
+            #{l.id} {l.label}
+            {l.undone ? "  (되돌림)" : ""}
+          </Text>
+          <Text style={st.small}>
+            {l.admin ?? "-"} · {timeText(l.at)} · {({ item: "물건", claim: "확인 요청", report: "신고", user: "회원" } as Record<string, string>)[l.targetType] ?? l.targetType}
+            {l.note ? ` · ${l.note}` : ""}
+          </Text>
+          {!l.undone && (
+            <View style={st.actions}>
+              <Mini
+                title={l.action === "undo" ? "다시 하기" : "되돌리기"}
+                onPress={() => ask(l.action === "undo" ? "다시 할까요?" : "되돌릴까요?", `#${l.id} ${l.label}`, "확인", () => run(admin.undo(l.id), load, "바꿨어요"))}
+              />
+              {l.targetType === "item" && <Mini title="물건 보기" onPress={() => openItem(l.targetId)} />}
+            </View>
+          )}
+        </View>
+      ))}
+    </Page>
   );
 }
 
 const st = StyleSheet.create({
+  center: { flex: 1, alignItems: "center", justifyContent: "center", backgroundColor: C.bg },
+  muted: { color: C.sub, fontSize: F.sm },
+  tabBar: { flexGrow: 0, backgroundColor: C.card, borderBottomWidth: 1, borderBottomColor: C.line },
+  tabs: { paddingHorizontal: 8 },
+  tab: { flexDirection: "row", alignItems: "center", gap: 6, paddingHorizontal: 12, paddingVertical: 14, borderBottomWidth: 2, borderBottomColor: "transparent" },
+  tabOn: { borderBottomColor: C.ink },
+  tabText: { fontSize: F.md, color: C.sub, fontWeight: "600" },
+  tabTextOn: { color: C.ink, fontWeight: "800" },
+  badge: { minWidth: 18, paddingHorizontal: 5, borderRadius: 9, overflow: "hidden", backgroundColor: "#E5484D", color: "#fff", fontSize: 11, fontWeight: "800", textAlign: "center" },
+  h2: { fontSize: F.lg, fontWeight: "800", color: C.ink },
+  todo: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", padding: 14, borderRadius: 14, backgroundColor: C.card, borderWidth: 1, borderColor: C.line },
+  todoLabel: { fontSize: F.md, color: C.ink, fontWeight: "600" },
+  todoN: { fontSize: F.xl, fontWeight: "800", color: C.ink },
   grid: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
   box: { width: "31.5%", padding: 10, borderRadius: 14, backgroundColor: C.card, borderWidth: 1, borderColor: C.line },
   boxV: { fontSize: F.lg, fontWeight: "800", color: C.ink },
   boxK: { fontSize: F.xs, color: C.sub },
-  chart: { padding: 12, borderRadius: 14, backgroundColor: C.card, borderWidth: 1, borderColor: C.line, gap: 8 },
-  chartTitle: { fontSize: F.xs, color: C.sub },
-  cols: { flexDirection: "row", alignItems: "flex-end", height: 100 },
+  card: { gap: 6, padding: 14, borderRadius: 14, backgroundColor: C.card, borderWidth: 1, borderColor: C.line },
+  cardTitle: { fontSize: F.md, fontWeight: "800", color: C.ink },
+  link: { fontSize: F.sm, color: C.brand, fontWeight: "700" },
+  small: { fontSize: F.xs, color: C.sub, lineHeight: 18 },
+  line: { fontSize: F.sm, color: C.ink2, lineHeight: 20 },
+  actions: { flexDirection: "row", flexWrap: "wrap", gap: 6, marginTop: 4 },
+  mini: { paddingHorizontal: 12, paddingVertical: 8, borderRadius: 10, borderWidth: 1, borderColor: C.line, backgroundColor: C.card },
+  miniSolid: { backgroundColor: C.ink, borderColor: C.ink },
+  miniDanger: { borderColor: "#F2B8B8", backgroundColor: "#FFF5F5" },
+  miniText: { fontSize: F.sm, fontWeight: "700", color: C.ink },
+  search: { flex: 1, height: 46, paddingHorizontal: 12, borderRadius: 12, borderWidth: 1, borderColor: C.line, backgroundColor: C.card, fontSize: F.md, color: C.ink },
+  cols: { flexDirection: "row", alignItems: "flex-end", height: 90 },
   col: { flex: 1, alignItems: "center", gap: 3 },
-  colBars: { flexDirection: "row", alignItems: "flex-end", gap: 1, height: 82 },
+  colBars: { flexDirection: "row", alignItems: "flex-end", gap: 1, height: 72 },
   colLabel: { fontSize: 9, color: C.sub },
-  sync: { fontSize: F.xs, color: C.ink2 },
-  doneCard: { gap: 6, paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: C.line },
-  by: { fontSize: F.xs, fontWeight: "700", color: C.brandDark },
-  aiLine: { fontSize: F.xs, color: C.ink2, lineHeight: 18 },
-  center: { flex: 1, alignItems: "center", justifyContent: "center", backgroundColor: C.bg },
-  lead: { fontSize: F.md, color: C.sub, lineHeight: 24 },
-  error: { marginTop: 12, color: "#C62828", fontWeight: "700", fontSize: F.sm },
-  head: { flexDirection: "row", alignItems: "baseline", gap: 8, marginTop: 20, marginBottom: 10 },
-  h2: { fontSize: F.xl, fontWeight: "800", color: C.ink },
-  count: { fontSize: F.md, fontWeight: "800", color: C.brand },
-  card: { gap: 10, padding: 12, borderRadius: 20, backgroundColor: C.card, borderWidth: 1, borderColor: C.line, marginBottom: 14 },
-  who: { gap: 4, paddingHorizontal: 4 },
-  whoLine: { fontSize: F.sm, color: C.ink2 },
-  strong: { fontWeight: "800", color: C.ink },
-  emptyBox: { padding: 24, borderRadius: 18, backgroundColor: C.card, borderWidth: 1, borderColor: C.line, alignItems: "center" },
-  empty: { fontSize: F.md, color: C.sub },
-  doneRow: { flexDirection: "row", alignItems: "center", gap: 8 },
-  doneBadge: { width: 64, fontSize: F.sm, fontWeight: "800" },
-  doneText: { flex: 1, fontSize: F.sm, color: C.ink },
-  doneTime: { fontSize: F.xs, color: C.sub },
 });

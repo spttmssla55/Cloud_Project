@@ -11,7 +11,7 @@ export type Source = "portal" | "police" | "user";
 // user:   우리 서비스 사용자 제보
 
 /** 보관 상태 */
-export type Status = "보관중" | "현장에 있음" | "현장에 없음" | "주인 찾음" | "확인 중";
+export type Status = "보관중" | "현장에 있음" | "현장에 없음" | "주인 찾음" | "확인 중" | "숨김" | "삭제됨";
 
 /** 목록 한 줄 (getPtLosfundInfoAccToClAreaPd 응답 + 출처) */
 export interface FoundItem {
@@ -30,6 +30,7 @@ export interface FoundItem {
   foundPlace?: string; // 발견한 곳
   currentPlace?: string; // 지금 물건이 있는 곳
   features?: string[]; // AI 가 사진에서 뽑은 특징 (스티커·흠집 등)
+  locked?: boolean; // 사용자 제보: 정확한 위치 비공개 (대략 동네만)
 }
 
 /** 상세 (getPtLosfundDetailInfo 응답) + 사용자 제보 이동 기록 */
@@ -42,6 +43,12 @@ export interface FoundItemDetail extends FoundItem {
   uniq?: string; // 특이사항
   sightings?: Sighting[]; // 사용자 제보: 목격·이동 기록 (오래된 순)
   path?: PathPoint[]; // 지도: 처음 발견한 곳 → 옮긴 곳 → 지금 있는 곳 (좌표를 아는 것만)
+  // 사용자 제보 물건: 위치는 올린 사람 · 운영자 · 주인 확인을 통과한 사람에게만
+  canSeeLocation?: boolean;
+  claimQuestion?: string; // 주운 사람이 적은 특징으로 AI 가 만든 질문
+  isReporter?: boolean;
+  myClaim?: ItemClaimState | null;
+  pendingClaims?: PendingClaim[];
   verify?: "contents" | "phone" | "onsite"; // 주인 확인 방법: 내용물 / 케이스·잠금화면 / 현장에서 휴대폰 연결
 }
 
@@ -85,12 +92,15 @@ export interface Insights {
 export interface AdminStats {
   totals: Record<string, number>;
   sync: { source: string; lastDate: string | null; lastRunAt: string | null; lastCount: number | null; error: string | null }[];
-  daily: { day: string; lost: number; found: number; matches: number }[];
+  daily: { day: string; lost: number; found: number; matches: number; returned?: number }[];
 }
 
 /** [제 물건이에요] → AI 본인 확인 결과 */
 export interface ClaimResult {
   result: "approved" | "rejected" | "question" | "pending" | "onsite";
+  claimId?: string;
+  waiting?: boolean; // 주운 분 확인을 기다리는 중
+  code?: string; // 인계 코드 (바로 공개될 때)
   message: string;
   question?: string;
   ticket?: string;
@@ -168,8 +178,8 @@ export interface ChatRequest {
 export interface QuickReply {
   label: string;
   value: string; // 보낼 메시지
-  action?: "use_location" | "pick_photo" | "go_mypage" | "open_items";
-  params?: { category?: string; from?: string; keyword?: string }; // open_items: 습득물 탭을 이 조건으로 연다
+  action?: "use_location" | "pick_photo" | "go_mypage" | "open_items" | "open_item";
+  params?: { category?: string; from?: string; keyword?: string; id?: string }; // open_items: 습득물 탭을 이 조건으로 / open_item: 그 물건 화면
 }
 
 /* ───────── 사용자 · 잃어버린 물건 · 알림 ───────── */
@@ -192,6 +202,11 @@ export interface Claim {
   claimer: { name: string; loginId: string }; // 제 물건이에요를 누른 사람
   reporter: string | null; // 처음 제보한 사람 닉네임
   item: FoundItem;
+  finderOk?: boolean | null;
+  handedAt?: string | null;
+  handedBy?: string | null;
+  secret?: string;
+  secretQuestion?: string;
   ai?: { by: "ai" | "admin" | "onsite"; score: number | null; reason: string; answer: string; question: string; answer2: string };
 }
 
@@ -223,9 +238,96 @@ export interface LostItem {
 /** GET /me */
 export interface MyData {
   user: User;
-  myItems: FoundItem[];
+  myItems: (FoundItem & { pendingClaims?: number })[];
   lost: LostItem[];
   notices: Notice[];
+  claims?: MyClaimRow[]; // 내가 [제 물건이에요]를 누른 기록
+  counts?: { unread: number; pendingOnMyItems: number; lostActive: number };
+}
+
+/** 마이페이지 > 확인 요청 */
+export interface MyClaimRow {
+  id: string;
+  itemId: string;
+  item: string;
+  status: "대기" | "찾음" | "못찾음";
+  finderOk: boolean | null;
+  at: string;
+  step: string; // 주운 분 확인 기다리는 중 / 위치 공개 · 받으러 가기 / 전달 완료 / 확인 안 됨
+}
+
+/** 상세 화면: 내 확인 요청 (주인이라는 사람) */
+export interface ItemClaimState {
+  id: string;
+  status: "대기" | "찾음" | "못찾음";
+  released: boolean; // 위치·인계 코드 공개됐나
+  finderOk: boolean | null;
+  code: string | null; // 인계 코드 4자리 (공개됐을 때만)
+  waitHours: number;
+}
+
+/** 상세 화면: 내가 올린 물건에 들어온 확인 요청 (주운 사람에게만) */
+export interface PendingClaim {
+  id: string;
+  answer: string;
+  question: string;
+  answer2: string;
+  aiScore: number | null;
+  aiReason: string;
+  finderOk: boolean | null;
+  by: string;
+  claimer: string;
+  at: string;
+}
+
+/** 운영자 페이지 */
+export interface AdminItemRow extends FoundItem {
+  reporter: string | null;
+  reporterLogin: string | null;
+  secret: string;
+  claims: number;
+  openReports: number;
+  createdAt: string;
+}
+export interface AdminReport {
+  id: string;
+  itemId: string | null;
+  item: string;
+  itemStatus: string | null;
+  source: string | null;
+  reason: string;
+  detail: string;
+  status: "접수" | "처리" | "기각";
+  by: string | null;
+  byLogin: string | null;
+  at: string;
+}
+export interface AdminUser {
+  id: string;
+  name: string;
+  loginId: string;
+  email: string;
+  role: "user" | "admin";
+  banned: boolean;
+  bannedReason: string;
+  createdAt: string;
+  items: number;
+  lost: number;
+  claims: number;
+  failedClaims: number;
+  reportedOnTheirItems: number;
+}
+export interface AdminLog {
+  id: number;
+  action: string;
+  label: string;
+  targetType: string;
+  targetId: string;
+  note: string;
+  admin: string | null;
+  undone: boolean;
+  undoOf: number | null;
+  at: string;
 }
 
 /** 비슷한 습득물이 새로 등록됐을 때 가는 알림 */
