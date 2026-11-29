@@ -1,34 +1,46 @@
 /**
  * 색과 글자 크기는 여기 한 곳에서 정한다.
- * 가독성 기준: 본문 17, 진한 글자색, 버튼 높이 48 이상.
+ * 디자인 시안 A "분실물 보관 태그": 종이색 배경 + 먹색 글씨 + 주황 태그색 하나만 포인트.
+ * 가독성 기준: 본문 17, 진한 글자색, 버튼 높이 48 이상. (주황 위 흰 글씨도 읽히게 진한 주황 사용)
  */
+import { Platform } from "react-native";
 import type { Status } from "./types";
 
 export const C = {
-  bg: "#F6F7F9",
-  card: "#FFFFFF",
-  line: "#E3E6EB",
-  ink: "#16181D",
-  ink2: "#3A3F4B",
-  sub: "#646B7A",
-  faint: "#A9AFBB",
-  brand: "#2457D6",
-  brandDark: "#1C46B0",
-  brandSoft: "#EEF4FF",
-  report: "#B26A00",
-  reportSoft: "#FFF6E6",
-  ok: "#1E7A44",
-  okSoft: "#EAF7EF",
+  bg: "#F3F0E8", // 종이색 배경
+  card: "#FFFDF8",
+  line: "#DDD7C8",
+  ink: "#16140F", // 글자색 (먹색)
+  deep: "#1F3A5F", // 버튼·선택된 칩·위치 칸 바탕 (남색). 이 한 줄만 바꾸면 전체 색이 바뀜
+  deepSoft: "#E3EAF3",
+  ink2: "#3B382F",
+  sub: "#6B675B",
+  faint: "#A8A293",
+  paper2: "#E9E4D7", // 사진 없는 칸, 눌린 탭 바탕
+  brand: "#D9480F", // 태그 주황 (버튼·강조)
+  brandDark: "#A8370B",
+  brandSoft: "#FFE8DC",
+  report: "#9A6200",
+  reportSoft: "#FBEFD2",
+  ok: "#1E7A4C",
+  okSoft: "#DFF1E6",
+  danger: "#B3261E",
+  dangerSoft: "#FBE9E7",
 };
 
 export const F = { xs: 13, sm: 15, md: 17, lg: 19, xl: 23, xxl: 28 };
 
+/** 고정폭 글꼴 (보관 번호 No. 표시용) */
+export const MONO = {
+  fontFamily: Platform.select({ ios: "Menlo", android: "monospace", default: "ui-monospace, Menlo, Consolas, 'DejaVu Sans Mono', monospace" }),
+};
+
 export const STATUS_COLOR: Record<Status, { bg: string; fg: string }> = {
   보관중: { bg: C.okSoft, fg: C.ok },
   "현장에 있음": { bg: C.reportSoft, fg: C.report },
-  "현장에 없음": { bg: C.bg, fg: C.sub },
-  "주인 찾음": { bg: C.bg, fg: C.sub },
+  "현장에 없음": { bg: C.paper2, fg: C.sub },
+  "주인 찾음": { bg: C.paper2, fg: C.sub },
   "확인 중": { bg: C.brandSoft, fg: C.brandDark }, // 주인 확인 → 주운 분 확인 → 전달까지
-  숨김: { bg: "#FFF5F5", fg: "#C62828" }, // 운영자가 숨김
-  삭제됨: { bg: "#FFF5F5", fg: "#C62828" },
+  숨김: { bg: C.dangerSoft, fg: C.danger }, // 운영자가 숨김
+  삭제됨: { bg: C.dangerSoft, fg: C.danger },
 };

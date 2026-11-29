@@ -127,6 +127,10 @@ export interface ListQuery {
   from?: string; // 직접 고른 기간 YYYY-MM-DD
   to?: string;
   photo?: 1; // 사진 있는 것만 (홈 '최근 등록된 습득물')
+  color?: string; // 색 여러 개면 쉼표로 (검정,흰색)
+  colorless?: 1; // 색을 고를 때 '색이 안 적힌 물건'도 같이 (색이 맞는 물건이 먼저)
+  soon?: 1; // 보관 기한이 30일 안으로 남은 것만
+  sort?: "new" | "deadline"; // 최신순 / 보관 기한 임박순
   page?: number; // 1부터. 아래로 스크롤하면 2, 3 …
   size?: number; // 한 번에 몇 건 (기본 30, 최대 50)
 }

@@ -40,12 +40,12 @@ export default function StatsScreen() {
             <Kpi label="주인을 찾은 물건" value={data.returned} accent />
             <Kpi label="AI가 찾아 준 비슷한 물건" value={data.matched} />
           </View>
-          <Bars title="📦 가장 많이 잃어버리는 종류" rows={data.categories} onPress={(l) => open({ category: l })} />
-          <Bars title="🏷️ 물건 이름 TOP 10" rows={data.names} onPress={(l) => open({ keyword: l })} />
-          <Bars title="📍 습득물이 가장 많은 곳" rows={data.places} onPress={(l) => open({ keyword: l })} />
-          <Bars title="🎨 색깔" rows={data.colors} />
-          <Columns title="📅 요일별 (습득일 기준)" rows={data.weekdays} />
-          <Columns title="📈 최근 2주 하루 습득물" rows={data.daily.map((d) => ({ label: d.label.slice(5).replace("-", "/"), count: d.count }))} small />
+          <Bars title="가장 많이 잃어버리는 종류" rows={data.categories} onPress={(l) => open({ category: l })} />
+          <Bars title="물건 이름 TOP 10" rows={data.names} onPress={(l) => open({ keyword: l })} />
+          <Bars title="습득물이 가장 많은 곳" rows={data.places} onPress={(l) => open({ keyword: l })} />
+          <Bars title="색깔" rows={data.colors} />
+          <Columns title="요일별 (습득일 기준)" rows={data.weekdays} />
+          <Columns title="최근 2주 하루 습득물" rows={data.daily.map((d) => ({ label: d.label.slice(5).replace("-", "/"), count: d.count }))} small />
           <Text style={st.note}>경찰청 습득물 공개 데이터와 다시찾기 사용자 제보를 합친 숫자예요. 사진이 있는 물건은 {data.withPhoto.toLocaleString()}개예요.</Text>
         </>
       )}
@@ -105,7 +105,7 @@ function Columns({ title, rows, small }: { title: string; rows: { label: string;
 }
 
 const st = StyleSheet.create({
-  error: { color: "#C62828", fontWeight: "700", fontSize: F.sm },
+  error: { color: C.danger, fontWeight: "700", fontSize: F.sm },
   kpis: { flexDirection: "row", gap: 8 },
   kpi: { flex: 1, padding: 12, borderRadius: 16, backgroundColor: C.card, borderWidth: 1, borderColor: C.line },
   kpiValue: { fontSize: F.xl, fontWeight: "800", color: C.ink },

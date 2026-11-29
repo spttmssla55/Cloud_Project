@@ -20,19 +20,19 @@ const HEAD = `<!doctype html><html><head><meta charset="utf-8">
   html,body,#map{margin:0;height:100%;font-family:-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Malgun Gothic",sans-serif}
   .pin{display:flex;align-items:center;justify-content:center;border-radius:999px;color:#fff;font-weight:800;font-size:13px;
        border:3px solid #fff;box-shadow:0 2px 6px rgba(0,0,0,.35)}
-  .pin.police{background:#2457D6}.pin.user{background:#E08600}
+  .pin.police{background:#1F3A5F}.pin.user{background:#D9480F}
   .me{width:16px;height:16px;border-radius:50%;background:#1E7A44;border:3px solid #fff;box-shadow:0 0 0 6px rgba(30,122,68,.25)}
-  .pop h4{margin:0 0 4px;font-size:15px}.pop .sub{color:#646B7A;font-size:12px;margin-bottom:6px}
-  .pop a{display:block;padding:6px 0;border-top:1px solid #eee;color:#16181D;text-decoration:none;font-size:14px}
-  .pop a b{color:#2457D6}.pop .btns{display:flex;gap:6px;margin-top:8px}
-  .pop button{flex:1;border:0;border-radius:8px;padding:8px 6px;font-weight:700;font-size:13px;background:#EEF4FF;color:#1C46B0}
-  .pop button.go{background:#2457D6;color:#fff}
+  .pop h4{margin:0 0 4px;font-size:15px}.pop .sub{color:#6B675B;font-size:12px;margin-bottom:6px}
+  .pop a{display:block;padding:6px 0;border-top:1px solid #eee;color:#1F3A5F;text-decoration:none;font-size:14px}
+  .pop a b{color:#1F3A5F}.pop .btns{display:flex;gap:6px;margin-top:8px}
+  .pop button{flex:1;border:0;border-radius:8px;padding:8px 6px;font-weight:700;font-size:13px;background:#F3F0E8;color:#1F3A5F}
+  .pop button.go{background:#1F3A5F;color:#fff}
   #msg{position:absolute;z-index:999;left:50%;top:10px;transform:translateX(-50%);background:rgba(22,24,29,.85);color:#fff;
        padding:7px 12px;border-radius:999px;font-size:13px;display:none;white-space:nowrap}
   .num{display:flex;align-items:center;justify-content:center;width:28px;height:28px;border-radius:50%;color:#fff;font-weight:800;
        border:3px solid #fff;box-shadow:0 2px 6px rgba(0,0,0,.35);font-size:14px}
-  .num.found{background:#646B7A}.num.moved{background:#E08600}.num.now{background:#2457D6;width:34px;height:34px;font-size:16px}
-  .walker{width:12px;height:12px;border-radius:50%;background:#2457D6;border:2px solid #fff;box-shadow:0 0 0 4px rgba(36,87,214,.3)}
+  .num.found{background:#6B675B}.num.moved{background:#D9480F}.num.now{background:#1F3A5F;width:34px;height:34px;font-size:16px}
+  .walker{width:12px;height:12px;border-radius:50%;background:#1F3A5F;border:2px solid #fff;box-shadow:0 0 0 4px rgba(31,58,95,.25)}
   .leaflet-popup-content{margin:12px 14px}
 </style></head><body><div id="map"></div><div id="msg"></div><script>
 function send(o){var s=JSON.stringify(o);if(window.ReactNativeWebView)window.ReactNativeWebView.postMessage(s);else window.parent.postMessage(s,"*")}
@@ -82,11 +82,11 @@ var C=${json(o)},P=C.points;addMe(C.me);
 var KIND={found:"처음 발견한 곳",moved:"옮긴 곳",now:"지금 있는 곳"};
 var ll=P.map(function(p){return [p.lat,p.lng]});
 if(ll.length>1){
-  L.polyline(ll,{color:"#2457D6",weight:5,opacity:.85,dashArray:"10 10"}).addTo(map);
+  L.polyline(ll,{color:"#1F3A5F",weight:5,opacity:.85,dashArray:"10 10"}).addTo(map);
   for(var i=0;i<ll.length-1;i++){ // 구간마다 가운데에 화살표
     var dx=(ll[i+1][1]-ll[i][1])*Math.cos(ll[i][0]*Math.PI/180),dy=ll[i+1][0]-ll[i][0];
     var ang=Math.atan2(-dy,dx)*180/Math.PI,mid=[(ll[i][0]+ll[i+1][0])/2,(ll[i][1]+ll[i+1][1])/2];
-    L.marker(mid,{interactive:false,icon:L.divIcon({className:"",html:'<div style="transform:rotate('+ang+'deg);color:#2457D6;font-size:22px;font-weight:900;line-height:22px">➤</div>',iconSize:[22,22]})}).addTo(map);
+    L.marker(mid,{interactive:false,icon:L.divIcon({className:"",html:'<div style="transform:rotate('+ang+'deg);color:#1F3A5F;font-size:22px;font-weight:900;line-height:22px">➤</div>',iconSize:[22,22]})}).addTo(map);
   }
   // 경로를 따라 움직이는 점 (물건이 이동한 길)
   var w=L.marker(ll[0],{interactive:false,icon:L.divIcon({className:"",html:'<div class="walker"></div>',iconSize:[16,16]})}).addTo(map),t=0;

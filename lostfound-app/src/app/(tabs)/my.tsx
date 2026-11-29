@@ -43,7 +43,7 @@ function PushCard() {
   }
   return (
     <View style={st.pushCard}>
-      <Text style={st.pushTitle}>{on ? "🔔 이 기기로 알림 받는 중" : "🔕 푸시 알림 꺼짐"}</Text>
+      <Text style={st.pushTitle}>{on ? "이 기기로 알림 받는 중" : "푸시 알림 꺼짐"}</Text>
       <Text style={st.pushSub}>
         {on
           ? "비슷한 물건이 들어오거나, 보관 기한이 다가오거나, 주인 확인 결과가 나오면 바로 알려 드려요."
@@ -77,7 +77,7 @@ function EmailCard() {
   if (user.email) {
     return (
       <View style={st.pushCard}>
-        <Text style={st.pushTitle}>{user.mailNotify ? "📧 알림 메일 받는 중" : "📭 알림 메일 꺼짐"}</Text>
+        <Text style={st.pushTitle}>{user.mailNotify ? "알림 메일 받는 중" : "알림 메일 꺼짐"}</Text>
         <Text style={st.pushSub}>{user.email} · 비슷한 물건, 보관 기한, 주인 확인 결과를 메일로도 알려 드려요.</Text>
         <Button title={user.mailNotify ? "알림 메일 끄기" : "알림 메일 켜기"} kind="line" disabled={busy} onPress={toggle} />
       </View>
@@ -85,7 +85,7 @@ function EmailCard() {
   }
   return (
     <View style={st.pushCard}>
-      <Text style={st.pushTitle}>📧 이메일을 등록해 주세요</Text>
+      <Text style={st.pushTitle}>이메일을 등록해 주세요</Text>
       <Text style={st.pushSub}>이메일 없이 가입한 계정이에요. 등록하면 알림을 메일로 받고, 아이디·비밀번호도 메일로 찾을 수 있어요.</Text>
       {adding ? (
         <EmailVerify
@@ -163,11 +163,14 @@ function MyPage() {
               <Text style={st.adminChipText}>운영자</Text>
             </Pressable>
           )}
+          <Pressable onPress={() => ask("로그아웃할까요?", undefined, "로그아웃", logout)} style={st.logoutChip} accessibilityRole="button" accessibilityLabel="로그아웃">
+            <Text style={st.logoutText}>로그아웃</Text>
+          </Pressable>
         </View>
         <View style={st.summary}>
           <Stat n={lost.filter((l) => l.status === "찾는 중").length} label="찾는 중" onPress={() => setTab("lost")} />
-          <Stat n={myItems.length} label="내 제보" onPress={() => setTab("items")} />
-          <Stat n={claims.filter((c) => c.status === "찾음").length + lost.filter((l) => l.status === "찾음").length} label="찾은 물건" />
+          <Stat n={myItems.length} label="내 제보" cut onPress={() => setTab("items")} />
+          <Stat n={claims.filter((c) => c.status === "찾음").length + lost.filter((l) => l.status === "찾음").length} label="찾은 물건" cut />
         </View>
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={st.tabs}>
           {tabs.map((t) => (
@@ -197,7 +200,7 @@ function MyPage() {
               <Pressable
                 key={n.id}
                 onPress={() => n.itemId && router.push({ pathname: "/item/[id]", params: { id: n.itemId, sn: "1" } })}
-                style={[st.notice, !n.read && { borderColor: C.brand, backgroundColor: C.brandSoft }]}
+                style={[st.notice, !n.read && { borderColor: C.deep }]}
               >
                 {!n.read && <View style={st.unreadDot} />}
                 <View style={{ flex: 1 }}>
@@ -228,7 +231,7 @@ function MyPage() {
               <View key={it.atcId} style={{ marginBottom: 10 }}>
                 {!!it.pendingClaims && (
                   <Pressable onPress={() => router.push({ pathname: "/item/[id]", params: { id: it.atcId, sn: "1" } })} style={st.pendingBar}>
-                    <Text style={st.pendingText}>📬 주인 확인 요청 {it.pendingClaims}건 — 눌러서 답을 확인해 주세요 ›</Text>
+                    <Text style={st.pendingText}>주인 확인 요청 {it.pendingClaims}건 — 눌러서 답을 확인해 주세요 ›</Text>
                   </Pressable>
                 )}
                 <ItemCard item={it} />
@@ -267,9 +270,9 @@ function MyPage() {
   );
 }
 
-function Stat({ n, label, onPress }: { n: number; label: string; onPress?: () => void }) {
+function Stat({ n, label, cut, onPress }: { n: number; label: string; cut?: boolean; onPress?: () => void }) {
   return (
-    <Pressable onPress={onPress} disabled={!onPress} style={st.stat}>
+    <Pressable onPress={onPress} disabled={!onPress} style={[st.stat, cut && st.statCut]}>
       <Text style={st.statN}>{n}</Text>
       <Text style={st.statL}>{label}</Text>
     </Pressable>
@@ -288,7 +291,7 @@ function LostCard({ lost }: { lost: LostItem }) {
           <Text style={{ fontSize: F.xs, fontWeight: "700", color: done ? C.ok : C.report }}>{lost.status}</Text>
         </View>
       </View>
-      <Text style={st.lostSub}>📍 {lost.place} · {relDate(localYmd(new Date(lost.createdAt)))} 등록</Text>
+      <Text style={st.lostSub}>{lost.place} · {relDate(localYmd(new Date(lost.createdAt)))} 등록</Text>
       {lost.features.length > 0 && <Text style={st.lostSub}>특징: {lost.features.join(", ")}</Text>}
 
       <View style={{ flexDirection: "row", gap: 8, marginTop: 12 }}>
@@ -334,12 +337,12 @@ const st = StyleSheet.create({
   form: { marginTop: 22, gap: 14, padding: 18, backgroundColor: C.card, borderRadius: 20, borderWidth: 1, borderColor: C.line },
   label: { fontSize: F.sm, color: C.sub, fontWeight: "600" },
   input: { minHeight: 50, borderRadius: 12, borderWidth: 1, borderColor: C.line, paddingHorizontal: 14, fontSize: F.md, color: C.ink, backgroundColor: C.card },
-  error: { color: "#C0392B", fontSize: F.sm, fontWeight: "600" },
+  error: { color: C.danger, fontSize: F.sm, fontWeight: "600" },
   hint: { color: C.sub, fontSize: F.xs, textAlign: "center" },
   mock: { fontSize: F.xs, color: C.sub, marginTop: 12, textAlign: "center", lineHeight: 19 },
   profile: { flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: 16 },
-  avatar: { width: 44, height: 44, borderRadius: 22, backgroundColor: C.brand, alignItems: "center", justifyContent: "center" },
-  name: { fontSize: F.lg, fontWeight: "800", color: C.ink },
+  avatar: { width: 46, height: 46, borderRadius: 23, backgroundColor: C.deep, alignItems: "center", justifyContent: "center" },
+  name: { fontSize: F.lg, fontWeight: "900", color: C.ink },
   email: { fontSize: F.sm, color: C.sub },
   h2: { fontSize: F.xl, fontWeight: "800", color: C.ink },
   notice: { flexDirection: "row", alignItems: "center", gap: 10, padding: 14, borderRadius: 16, backgroundColor: C.card, borderWidth: 1, borderColor: C.line },
@@ -355,22 +358,25 @@ const st = StyleSheet.create({
   pushTitle: { fontSize: F.md, fontWeight: "800", color: C.ink },
   pushSub: { fontSize: F.sm, color: C.sub, lineHeight: 21 },
   keywordHint: { fontSize: F.xs, color: C.sub, lineHeight: 18, marginBottom: 8 },
-  head: { backgroundColor: C.card, borderBottomWidth: 1, borderBottomColor: C.line, paddingTop: 16 },
-  summary: { flexDirection: "row", marginHorizontal: 16, marginTop: 12, borderRadius: 14, backgroundColor: C.bg },
-  stat: { flex: 1, alignItems: "center", paddingVertical: 12 },
-  statN: { fontSize: F.xl, fontWeight: "800", color: C.ink },
+  head: { backgroundColor: C.bg, paddingTop: 16, paddingBottom: 4 },
+  summary: { flexDirection: "row", marginHorizontal: 16, marginTop: 14, borderRadius: 16, backgroundColor: C.card, borderWidth: 1, borderColor: C.line },
+  stat: { flex: 1, paddingVertical: 14, paddingHorizontal: 14 },
+  statCut: { borderLeftWidth: 1.5, borderLeftColor: C.line, borderStyle: "dashed" },
+  statN: { fontSize: 26, fontWeight: "900", color: C.ink },
   statL: { fontSize: F.xs, color: C.sub, marginTop: 2 },
-  tabs: { paddingHorizontal: 12, gap: 4, marginTop: 8 },
-  tab: { flexDirection: "row", alignItems: "center", gap: 6, paddingHorizontal: 12, paddingVertical: 12, borderBottomWidth: 2, borderBottomColor: "transparent" },
-  tabOn: { borderBottomColor: C.ink },
-  tabText: { fontSize: F.md, color: C.sub, fontWeight: "600" },
+  tabs: { marginHorizontal: 16, marginTop: 14, padding: 4, gap: 4, borderRadius: 12, backgroundColor: C.paper2 },
+  tab: { flexDirection: "row", alignItems: "center", gap: 6, paddingHorizontal: 13, paddingVertical: 10, borderRadius: 9 },
+  tabOn: { backgroundColor: C.card },
+  tabText: { fontSize: F.sm, color: C.ink2, fontWeight: "700" },
   tabTextOn: { color: C.ink, fontWeight: "800" },
-  badge: { minWidth: 18, paddingHorizontal: 5, borderRadius: 9, overflow: "hidden", backgroundColor: "#E5484D", color: "#fff", fontSize: 11, fontWeight: "800", textAlign: "center" },
-  adminChip: { paddingHorizontal: 12, paddingVertical: 6, borderRadius: 999, backgroundColor: C.ink },
+  badge: { minWidth: 18, paddingHorizontal: 5, borderRadius: 9, overflow: "hidden", backgroundColor: C.brand, color: "#fff", fontSize: 11, fontWeight: "800", textAlign: "center" },
+  adminChip: { paddingHorizontal: 12, paddingVertical: 6, borderRadius: 999, backgroundColor: C.deep },
   adminChipText: { color: "#fff", fontSize: F.xs, fontWeight: "800" },
+  logoutChip: { paddingHorizontal: 12, paddingVertical: 6, borderRadius: 999, borderWidth: 1.5, borderColor: C.deep },
+  logoutText: { color: C.ink, fontSize: F.xs, fontWeight: "800" },
   unreadDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: C.brand, marginTop: 6 },
-  pendingBar: { padding: 12, borderTopLeftRadius: 14, borderTopRightRadius: 14, backgroundColor: "#FFF8E6", borderWidth: 1, borderColor: "#F2D48A", borderBottomWidth: 0 },
-  pendingText: { fontSize: F.sm, fontWeight: "700", color: "#8A5A00" },
+  pendingBar: { padding: 12, borderTopLeftRadius: 14, borderTopRightRadius: 14, backgroundColor: C.brand, borderWidth: 0, borderBottomWidth: 0 },
+  pendingText: { fontSize: F.sm, fontWeight: "800", color: "#fff" },
   claimRow: { flexDirection: "row", alignItems: "center", gap: 10, padding: 14, marginBottom: 8, borderRadius: 14, backgroundColor: C.card, borderWidth: 1, borderColor: C.line },
   claimItem: { fontSize: F.md, fontWeight: "700", color: C.ink },
   step: { fontSize: F.sm, fontWeight: "800" },

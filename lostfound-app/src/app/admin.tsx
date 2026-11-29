@@ -81,7 +81,7 @@ function Page({ loading, reload, children }: { loading: boolean; reload: () => v
 const Empty = ({ text }: { text: string }) => <Text style={[st.muted, { textAlign: "center", marginTop: 30 }]}>{text}</Text>;
 const Mini = ({ title, kind = "line", onPress }: { title: string; kind?: "line" | "solid" | "danger"; onPress: () => void }) => (
   <Pressable onPress={onPress} style={[st.mini, kind === "solid" && st.miniSolid, kind === "danger" && st.miniDanger]} accessibilityRole="button">
-    <Text style={[st.miniText, kind === "solid" && { color: "#fff" }, kind === "danger" && { color: "#C62828" }]}>{title}</Text>
+    <Text style={[st.miniText, kind === "solid" && { color: "#fff" }, kind === "danger" && { color: C.danger }]}>{title}</Text>
   </Pressable>
 );
 const openItem = (id: string) => router.push({ pathname: "/item/[id]", params: { id, sn: "1" } });
@@ -107,7 +107,7 @@ function Dashboard({ stats, go, reload }: { stats: AdminStats | null; go: (t: Ta
       {todo.map(([label, n, tab]) => (
         <Pressable key={label} onPress={() => go(tab)} style={st.todo}>
           <Text style={st.todoLabel}>{label}</Text>
-          <Text style={[st.todoN, n > 0 && { color: "#C62828" }]}>{n}</Text>
+          <Text style={[st.todoN, n > 0 && { color: C.danger }]}>{n}</Text>
         </Pressable>
       ))}
       <Text style={[st.h2, { marginTop: 8 }]}>운영 현황</Text>
@@ -141,7 +141,7 @@ function Dashboard({ stats, go, reload }: { stats: AdminStats | null; go: (t: Ta
         <Text style={st.cardTitle}>경찰청 수집</Text>
         {stats.sync.map((x) => (
           <Text key={x.source} style={st.small}>
-            {x.source === "portal" ? "포털기관" : "경찰청"}: {x.lastRunAt ? timeText(x.lastRunAt) : "아직"} · {x.lastDate ?? "-"}까지{x.error ? `  ⚠️ ${x.error.slice(0, 60)}` : ""}
+            {x.source === "portal" ? "포털기관" : "경찰청"}: {x.lastRunAt ? timeText(x.lastRunAt) : "아직"} · {x.lastDate ?? "-"}까지{x.error ? `  ${x.error.slice(0, 60)}` : ""}
           </Text>
         ))}
         <Button title="지금 수집하기" kind="line" onPress={() => admin.sync().then((r) => notify(r.message)).catch((e) => notify("실행하지 못했어요", (e as Error).message))} />
@@ -170,7 +170,7 @@ function ClaimsTab() {
         <View key={c.id} style={st.card}>
           <ClaimHead c={c} />
           <Text style={st.small}>
-            {c.finderOk === null ? "⏳ 주운 분 확인 기다리는 중" : c.finderOk ? "✅ 주운 분이 맞다고 함 · 전달 대기" : "❌ 주운 분이 아니라고 함"}
+            {c.finderOk === null ? "주운 분 확인 기다리는 중" : c.finderOk ? "주운 분이 맞다고 함 · 전달 대기" : "주운 분이 아니라고 함"}
           </Text>
           <View style={st.actions}>
             {c.finderOk !== true && <Mini title="주인 맞음 (위치 공개)" kind="solid" onPress={() => act(c, "approve", "주인으로 인정할까요?")} />}
@@ -184,7 +184,7 @@ function ClaimsTab() {
         <View key={c.id} style={st.card}>
           <ClaimHead c={c} />
           <Text style={st.small}>
-            {c.status === "찾음" ? `🎉 전달 완료${c.handedBy ? ` (${({ finder: "주운 분 코드 확인", owner: "주인이 받음", admin: "운영자" } as Record<string, string>)[c.handedBy] ?? c.handedBy})` : ""}` : "확인 안 됨"} ·{" "}
+            {c.status === "찾음" ? `전달 완료${c.handedBy ? ` (${({ finder: "주운 분 코드 확인", owner: "주인이 받음", admin: "운영자" } as Record<string, string>)[c.handedBy] ?? c.handedBy})` : ""}` : "확인 안 됨"} ·{" "}
             {c.resolvedAt ? timeText(c.resolvedAt) : ""}
           </Text>
           <View style={st.actions}>
@@ -207,17 +207,17 @@ function ClaimHead({ c }: { c: Claim }) {
       <Text style={st.small}>
         요청 {c.claimer.name}({c.claimer.loginId}) · 제보 {c.reporter ?? "-"} · {timeText(c.claimedAt)}
       </Text>
-      {!!c.secret && <Text style={st.line}>🔒 주운 분이 적은 특징: {c.secret}</Text>}
-      {!!c.secretQuestion && <Text style={st.line}>❓ 질문: {c.secretQuestion}</Text>}
-      {!!c.ai?.answer && <Text style={st.line}>💬 답: “{c.ai.answer}”</Text>}
+      {!!c.secret && <Text style={st.line}>주운 분이 적은 특징: {c.secret}</Text>}
+      {!!c.secretQuestion && <Text style={st.line}>질문: {c.secretQuestion}</Text>}
+      {!!c.ai?.answer && <Text style={st.line}>답: “{c.ai.answer}”</Text>}
       {!!c.ai?.question && (
         <Text style={st.line}>
-          ➕ AI 추가 질문: {c.ai.question} → “{c.ai.answer2}”
+          AI 추가 질문: {c.ai.question} → “{c.ai.answer2}”
         </Text>
       )}
       {!!c.ai?.reason && (
         <Text style={st.line}>
-          🤖 {c.ai.by === "ai" ? "AI" : c.ai.by === "onsite" ? "현장 확인" : "운영자"}
+          {c.ai.by === "ai" ? "AI" : c.ai.by === "onsite" ? "현장 확인" : "운영자"}
           {c.ai.score != null ? ` ${Math.round(c.ai.score * 100)}점` : ""} · {c.ai.reason}
         </Text>
       )}
@@ -274,7 +274,7 @@ function ItemsTab() {
           </Text>
           {(it.claims > 0 || it.openReports > 0) && (
             <Text style={st.line}>
-              확인 요청 {it.claims} · 처리 안 된 신고 <Text style={it.openReports ? { color: "#C62828", fontWeight: "800" } : undefined}>{it.openReports}</Text>
+              확인 요청 {it.claims} · 처리 안 된 신고 <Text style={it.openReports ? { color: C.danger, fontWeight: "800" } : undefined}>{it.openReports}</Text>
             </Text>
           )}
           <View style={st.actions}>
@@ -311,7 +311,7 @@ function ReportsTab() {
         <View key={r.id} style={st.card}>
           <Pressable onPress={() => r.itemId && openItem(r.itemId)}>
             <Text style={st.cardTitle}>
-              🚩 {r.reason} <Text style={st.link}>{r.item} ›</Text>
+              {r.reason} <Text style={st.link}>{r.item} ›</Text>
             </Text>
           </Pressable>
           {!!r.detail && <Text style={st.line}>“{r.detail}”</Text>}
@@ -355,18 +355,18 @@ function UsersTab() {
         <Button title="검색" onPress={load} />
       </View>
       {rows.map((u) => (
-        <View key={u.id} style={[st.card, u.banned && { backgroundColor: "#FFF5F5" }]}>
+        <View key={u.id} style={[st.card, u.banned && { backgroundColor: C.dangerSoft }]}>
           <Text style={st.cardTitle}>
             {u.name} <Text style={st.small}>({u.loginId || "-"})</Text>
-            {u.role === "admin" ? "  🛠" : ""}
-            {u.banned ? "  ⛔ 정지" : ""}
+            {u.role === "admin" ? "  · 운영자" : ""}
+            {u.banned ? "  정지" : ""}
           </Text>
           <Text style={st.small}>
             {u.email || "이메일 없음"} · 가입 {u.createdAt.slice(0, 10)}
           </Text>
           <Text style={st.line}>
             제보 {u.items} · 분실물 {u.lost} · 확인 요청 {u.claims}
-            {u.failedClaims ? <Text style={{ color: "#C62828" }}> (실패 {u.failedClaims})</Text> : null} · 받은 신고 {u.reportedOnTheirItems}
+            {u.failedClaims ? <Text style={{ color: C.danger }}> (실패 {u.failedClaims})</Text> : null} · 받은 신고 {u.reportedOnTheirItems}
           </Text>
           {me?.id !== u.id && (
             <View style={st.actions}>
@@ -443,8 +443,8 @@ const st = StyleSheet.create({
   line: { fontSize: F.sm, color: C.ink2, lineHeight: 20 },
   actions: { flexDirection: "row", flexWrap: "wrap", gap: 6, marginTop: 4 },
   mini: { paddingHorizontal: 12, paddingVertical: 8, borderRadius: 10, borderWidth: 1, borderColor: C.line, backgroundColor: C.card },
-  miniSolid: { backgroundColor: C.ink, borderColor: C.ink },
-  miniDanger: { borderColor: "#F2B8B8", backgroundColor: "#FFF5F5" },
+  miniSolid: { backgroundColor: C.deep, borderColor: C.deep },
+  miniDanger: { borderColor: "#E9B4AE", backgroundColor: C.dangerSoft },
   miniText: { fontSize: F.sm, fontWeight: "700", color: C.ink },
   search: { flex: 1, height: 46, paddingHorizontal: 12, borderRadius: 12, borderWidth: 1, borderColor: C.line, backgroundColor: C.card, fontSize: F.md, color: C.ink },
   cols: { flexDirection: "row", alignItems: "flex-end", height: 90 },

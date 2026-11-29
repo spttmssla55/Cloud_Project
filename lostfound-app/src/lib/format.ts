@@ -75,3 +75,24 @@ export const OFFICE_HOURS = "평일 09:00~18:00 (점심 12:00~13:00 · 주말·�
 export function directionsUrl(name: string, lat: number, lng: number): string {
   return `https://map.kakao.com/link/to/${encodeURIComponent(name.replace(/,/g, " "))},${lat},${lng}`;
 }
+
+/** 대분류 이름만 ("지갑 > 남성용지갑" → "지갑") — 사진 없을 때 칸에 크게 적는다 */
+export function categoryName(prdtClNm: string): string {
+  return (prdtClNm || "기타").split(">")[0].trim().replace(/물품$/, "") || "기타";
+}
+
+/** 보관 태그 번호: 관리번호 끝 6자리 (예: No. 001234) */
+export function tagNo(atcId: string): string {
+  const t = (atcId || "").replace(/[^0-9A-Za-z]/g, "").toUpperCase();
+  return `No. ${t.slice(-6) || "------"}`;
+}
+
+/** 보관 기한이 얼마 안 남았는지 (경찰서·기관 물건만, 30일 이하일 때)
+ *  hot: 7일 이하 — 빨간색으로 크게, soon: 30일 이하 */
+export function urgency(item: { source: Source; fdYmd: string; status?: string }): { left: number; hot: boolean; text: string } | null {
+  if (item.status && item.status !== "보관중") return null;
+  const d = deadlineOf(item);
+  if (!d || d.left < 0 || d.left > 30) return null;
+  const text = d.left === 0 ? "오늘까지 찾아가야 해요" : d.left <= 7 ? `${d.left}일 남았어요 · 서둘러 주세요` : `보관 기한 ${d.left}일 남음`;
+  return { left: d.left, hot: d.left <= 7, text };
+}

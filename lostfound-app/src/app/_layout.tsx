@@ -22,8 +22,9 @@ export default function RootLayout() {
       <Stack
         screenOptions={{
           headerTintColor: C.ink,
-          headerStyle: { backgroundColor: C.card },
-          headerTitleStyle: { fontWeight: "700" },
+          headerStyle: { backgroundColor: C.bg },
+          headerShadowVisible: false,
+          headerTitleStyle: { fontWeight: "800" },
           contentStyle: { backgroundColor: C.bg },
           headerBackTitle: "뒤로",
         }}

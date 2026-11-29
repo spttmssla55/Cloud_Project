@@ -59,7 +59,7 @@ export default function MapScreen() {
   return (
     <View style={{ flex: 1, backgroundColor: C.bg }}>
       <ScrollView horizontal showsHorizontalScrollIndicator={false} style={st.bar} contentContainerStyle={st.barIn}>
-        <Chip label={locating ? "찾는 중…" : "📍 내 주변"} on={!!me} onPress={locate} disabled={locating} />
+        <Chip label={locating ? "찾는 중…" : "내 주변"} on={!!me} onPress={locate} disabled={locating} />
         {DAYS.map((d) => (
           <Chip key={d} label={`최근 ${d}일`} on={days === d} onPress={() => setDays(d)} />
         ))}

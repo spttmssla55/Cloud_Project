@@ -79,7 +79,7 @@ export function DateRangePicker({
           {/* 요일 */}
           <View style={st.week}>
             {WEEK.map((w, i) => (
-              <Text key={w} style={[st.weekDay, i === 0 && { color: "#C62828" }, i === 6 && { color: C.brand }]}>{w}</Text>
+              <Text key={w} style={[st.weekDay, i === 0 && { color: C.danger }, i === 6 && { color: C.brand }]}>{w}</Text>
             ))}
           </View>
 

@@ -25,6 +25,7 @@ import {
   type TextInputInstance,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { Icon } from "@/components/Icon";
 import { ItemCard, Thumb } from "@/components/ui";
 import { IS_MOCK, sendChat } from "@/lib/api";
 import { refreshMe } from "@/lib/store";
@@ -49,8 +50,8 @@ const GREETING: Line = {
   },
 };
 const START_REPLIES: QuickReply[] = [
-  { label: "🙋 주웠어요", value: "물건을 주웠어요" },
-  { label: "🔎 잃어버렸어요", value: "물건을 잃어버렸어요" },
+  { label: "주웠어요", value: "물건을 주웠어요" },
+  { label: "잃어버렸어요", value: "물건을 잃어버렸어요" },
 ];
 
 export default function ChatScreen() {
@@ -84,7 +85,7 @@ export default function ChatScreen() {
   // 대화가 바뀔 때마다 저장 (사진은 휴대폰 안 임시 주소라 '📷 사진'으로만 남긴다)
   useEffect(() => {
     if (!restored || busy) return;
-    const slim = lines.slice(-60).map((l) => (l.who === "me" && l.image ? { who: "me" as const, text: l.text || "📷 사진" } : l));
+    const slim = lines.slice(-60).map((l) => (l.who === "me" && l.image ? { who: "me" as const, text: l.text || "(사진)" } : l));
     saveStored(SAVE_KEY, lines.length > 1 ? ({ at: Date.now(), lines: slim, state, lastMode, quick } satisfies Saved) : null);
   }, [restored, busy, lines, state, lastMode, quick]);
 
@@ -148,15 +149,15 @@ export default function ChatScreen() {
     };
     if (Platform.OS === "ios") {
       ActionSheetIOS.showActionSheetWithOptions(
-        { options: ["📷 사진 찍기", "🖼️ 앨범에서 고르기", "취소"], cancelButtonIndex: 2 },
+        { options: ["사진 찍기", "앨범에서 고르기", "취소"], cancelButtonIndex: 2 },
         (i) => (i === 0 ? take(true) : i === 1 ? take(false) : undefined),
       );
     } else if (Platform.OS === "web") {
       take(false);
     } else {
       Alert.alert("사진 올리기", undefined, [
-        { text: "📷 사진 찍기", onPress: () => take(true) },
-        { text: "🖼️ 앨범에서 고르기", onPress: () => take(false) },
+        { text: "사진 찍기", onPress: () => take(true) },
+        { text: "앨범에서 고르기", onPress: () => take(false) },
         { text: "취소", style: "cancel" },
       ]);
     }
@@ -257,7 +258,7 @@ export default function ChatScreen() {
         )}
         <View style={st.inputRow}>
           <Pressable onPress={pickPhoto} style={st.camBtn} accessibilityLabel="사진 올리기" accessibilityRole="button">
-            <Text style={{ fontSize: 24 }}>📷</Text>
+            <Icon name="camera" size={24} color={C.ink} />
           </Pressable>
           <TextInput
             ref={inputRef}
@@ -387,7 +388,7 @@ function BotLine({ msg, onPick }: { msg: BotMessage; onPick?: (id: string) => vo
         )}
         {msg.type === "registered" && (
           <View style={[st.card, { borderColor: C.ok }]}>
-            <Text style={{ color: C.ok, fontWeight: "800", fontSize: F.md, marginBottom: 10 }}>✓ 등록 완료</Text>
+            <Text style={{ color: C.ok, fontWeight: "800", fontSize: F.md, marginBottom: 10 }}>등록 완료</Text>
             <View style={{ flexDirection: "row", gap: 12 }}>
               <Thumb item={msg.item} size={64} />
               <View style={{ flex: 1, gap: 4 }}>
@@ -400,14 +401,14 @@ function BotLine({ msg, onPick }: { msg: BotMessage; onPick?: (id: string) => vo
         )}
         {msg.type === "lost_saved" && (
           <View style={[st.card, { borderColor: C.brand, backgroundColor: C.brandSoft }]}>
-            <Text style={{ color: C.brandDark, fontWeight: "800", fontSize: F.md, marginBottom: 8 }}>📌 잃어버린 물건으로 등록했어요</Text>
+            <Text style={{ color: C.brandDark, fontWeight: "800", fontSize: F.md, marginBottom: 8 }}>잃어버린 물건으로 등록했어요</Text>
             <View style={{ gap: 4 }}>
               <KV k="물건" v={`${msg.lost.color} ${msg.lost.kind}`} bold />
               <KV k="장소" v={msg.lost.place} />
               {msg.lost.features.length > 0 && <KV k="특징" v={msg.lost.features.join(", ")} />}
             </View>
             <Text style={{ color: C.ink2, fontSize: F.sm, marginTop: 10, lineHeight: 21 }}>
-              비슷한 물건이 새로 등록되면 🔔 알림을 보내 드려요. 마이페이지에서 언제든 확인할 수 있어요.
+              비슷한 물건이 새로 등록되면 알림을 보내 드려요. 마이페이지에서 언제든 확인할 수 있어요.
             </Text>
           </View>
         )}
@@ -421,7 +422,7 @@ function BotLine({ msg, onPick }: { msg: BotMessage; onPick?: (id: string) => vo
                 <ItemCard item={it} />
                 {onPick && (
                   <Pressable onPress={() => onPick(it.atcId)} style={({ pressed }) => [st.pickBtn, pressed && { opacity: 0.7 }]} accessibilityRole="button" accessibilityLabel={`${it.fdPrdtNm}, 내 물건이에요`}>
-                    <Text style={st.pickText}>🙋 이거예요</Text>
+                    <Text style={st.pickText}>이거예요</Text>
                   </Pressable>
                 )}
               </View>
@@ -430,12 +431,12 @@ function BotLine({ msg, onPick }: { msg: BotMessage; onPick?: (id: string) => vo
         )}
         {msg.type === "pickup" && (
           <View style={[st.card, { borderColor: C.ok, backgroundColor: C.okSoft, gap: 10 }]}>
-            <Text style={{ color: C.ok, fontWeight: "800", fontSize: F.md }}>🎉 찾으러 가는 방법</Text>
+            <Text style={{ color: C.ok, fontWeight: "800", fontSize: F.md }}>찾으러 가는 방법</Text>
             <ItemCard item={msg.item} />
             <Rich text={msg.how} />
             {!!msg.tel && (
               <Pressable onPress={() => Linking.openURL(`tel:${msg.tel}`)} style={({ pressed }) => [st.callBtn, pressed && { opacity: 0.8 }]} accessibilityRole="button">
-                <Text style={st.callText}>📞 전화하기 {msg.tel}</Text>
+                <Text style={st.callText}>전화하기 {msg.tel}</Text>
               </Pressable>
             )}
             <Text style={st.small}>카드를 누르면 자세한 정보를 볼 수 있어요.</Text>
@@ -450,7 +451,7 @@ function BotLine({ msg, onPick }: { msg: BotMessage; onPick?: (id: string) => vo
 function AnalysisCard({ a }: { a: Analysis }) {
   return (
     <View style={st.card}>
-      <Text style={{ fontSize: F.md, fontWeight: "800", color: C.ink, marginBottom: 10 }}>🤖 사진을 보고 정리했어요</Text>
+      <Text style={{ fontSize: F.md, fontWeight: "800", color: C.ink, marginBottom: 10 }}>사진을 보고 정리했어요</Text>
       <View style={{ gap: 6 }}>
         <KV k="종류" v={`${a.kind} (${a.category})`} bold />
         <KV k="색상" v={a.color} />
@@ -492,8 +493,8 @@ function Rich({ text }: { text: string }) {
 
 function Avatar() {
   return (
-    <View style={st.avatar}>
-      <Text style={{ color: "#fff", fontWeight: "800" }}>?</Text>
+    <View style={st.avatar} accessibilityLabel="AI봇">
+      <Text style={{ color: "#fff", fontWeight: "900", fontSize: 13, letterSpacing: 0.3 }}>AI</Text>
     </View>
   );
 }
@@ -513,7 +514,7 @@ const st = StyleSheet.create({
   stepSeg: { flex: 1, height: 6, borderRadius: 3, backgroundColor: C.line },
   mock: { textAlign: "center", fontSize: F.xs, color: C.sub, paddingVertical: 6, backgroundColor: C.line },
   botRow: { flexDirection: "row", gap: 8, alignItems: "flex-start", paddingRight: 24 },
-  avatar: { width: 34, height: 34, borderRadius: 17, backgroundColor: C.brand, alignItems: "center", justifyContent: "center" },
+  avatar: { width: 34, height: 34, borderRadius: 10, backgroundColor: C.brand, alignItems: "center", justifyContent: "center" },
   bubbleBot: {
     alignSelf: "flex-start",
     backgroundColor: C.card,
@@ -524,13 +525,13 @@ const st = StyleSheet.create({
     borderWidth: 1,
     borderColor: C.line,
   },
-  bubbleMe: { maxWidth: "85%", backgroundColor: C.brand, borderRadius: 18, borderBottomRightRadius: 6, paddingHorizontal: 15, paddingVertical: 11 },
+  bubbleMe: { maxWidth: "85%", backgroundColor: C.deep, borderRadius: 18, borderBottomRightRadius: 6, paddingHorizontal: 15, paddingVertical: 11 },
   card: { backgroundColor: C.card, borderRadius: 18, borderWidth: 1, borderColor: C.line, padding: 16 },
   small: { fontSize: F.sm, color: C.sub, fontWeight: "600" },
   warn: { marginTop: 12, backgroundColor: C.reportSoft, color: C.report, fontSize: F.sm, padding: 10, borderRadius: 10, overflow: "hidden", lineHeight: 21 },
   quickWrap: { flexDirection: "row", flexWrap: "wrap", gap: 8, paddingHorizontal: 16, paddingBottom: 10 },
-  quick: { minHeight: 42, paddingHorizontal: 16, borderRadius: 999, borderWidth: 1.5, borderColor: C.brand, backgroundColor: C.card, justifyContent: "center" },
-  quickText: { color: C.brandDark, fontWeight: "700", fontSize: F.sm },
+  quick: { minHeight: 42, paddingHorizontal: 16, borderRadius: 999, borderWidth: 1.5, borderColor: C.deep, backgroundColor: C.card, justifyContent: "center" },
+  quickText: { color: C.ink, fontWeight: "800", fontSize: F.sm },
   inputBox: { margin: 12, marginTop: 0, backgroundColor: C.card, borderRadius: 20, borderWidth: 1, borderColor: C.line, padding: 8 },
   preview: { flexDirection: "row", alignItems: "center", gap: 10, backgroundColor: C.bg, borderRadius: 12, padding: 6, marginBottom: 8 },
   inputRow: { flexDirection: "row", alignItems: "flex-end", gap: 6 },

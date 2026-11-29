@@ -166,7 +166,7 @@ export function EmailVerify({
           right={<SideButton title="확인" disabled={code.length !== 6 || busy} onPress={verify} />}
         />
       )}
-      {stage === "done" && <Text style={[st.note, { color: C.ok, fontWeight: "700" }]}>✅ {email.trim()} 인증 완료</Text>}
+      {stage === "done" && <Text style={[st.note, { color: C.ok, fontWeight: "700" }]}>{email.trim()} 인증 완료</Text>}
     </View>
   );
 }
@@ -215,7 +215,7 @@ export function LoginForm({ onDone }: { onDone?: () => void }) {
   );
 }
 
-const ERR = "#C62828";
+const ERR = C.danger;
 
 export const st = StyleSheet.create({
   h1: { fontSize: F.xxl, fontWeight: "800", color: C.ink },
