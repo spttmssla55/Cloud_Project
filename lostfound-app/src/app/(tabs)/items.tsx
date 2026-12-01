@@ -10,8 +10,9 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { DateRangePicker, shortRange, type Range } from "@/components/DateRangePicker";
 import { SearchBox } from "@/components/SearchBox";
 import { useContentWidth } from "@/lib/layout";
+import { useAutoRefresh } from "@/lib/autoRefresh";
 import { Button, Chip, ItemCard, ProductCard } from "@/components/ui";
-import { IS_MOCK, listItems } from "@/lib/api";
+import { clearApiCache, IS_MOCK, listItems } from "@/lib/api";
 import { categoryName, localYmd } from "@/lib/format";
 import { useApp } from "@/lib/store";
 import { C, F } from "@/lib/theme";
@@ -134,6 +135,22 @@ export default function ItemsScreen() {
         .catch(() => id === reqId.current && (setItems([]), setHasMore(false)));
     }, [f, applied, category, near, fresh, version]), // eslint-disable-line react-hooks/exhaustive-deps
   );
+
+  // 보고 있는 동안 30초마다 조용히 새로 (첫 쪽을 보고 있을 때만 — 아래로 넘겨 보는 중엔 자리가 바뀌지 않게)
+  useAutoRefresh(() => {
+    if (page !== 1 || loadingMore || !items) return;
+    const id = reqId.current;
+    clearApiCache();
+    listItems(query(1))
+      .then((r) => {
+        if (id !== reqId.current) return;
+        setItems(r.items);
+        setHasMore(r.hasMore);
+        setTotal(r.total);
+        setCounts(r.counts ?? {});
+      })
+      .catch(() => {});
+  });
 
   const loadMore = () => {
     if (!items || !hasMore || loadingMore) return;

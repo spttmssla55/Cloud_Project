@@ -12,8 +12,9 @@ import { HomePopup } from "@/components/HomePopup";
 import { SearchBox } from "@/components/SearchBox";
 import { Icon, type IconName } from "@/components/Icon";
 import { ItemCard, ProductCard } from "@/components/ui";
-import { getStats, IS_MOCK, listItems } from "@/lib/api";
+import { clearApiCache, getStats, IS_MOCK, listItems } from "@/lib/api";
 import { centered, useContentWidth, useWide } from "@/lib/layout";
+import { useAutoRefresh } from "@/lib/autoRefresh";
 import { refreshMe, useApp } from "@/lib/store";
 import { C, F } from "@/lib/theme";
 import type { FoundItem, Stats } from "@/lib/types";
@@ -36,14 +37,19 @@ export default function HomeScreen() {
   const unread = useApp((s) => s.notices.filter((n) => !n.read).length);
   const user = useApp((s) => s.user);
 
+  const loadHome = useCallback(() => {
+    getStats().then(setStats).catch(() => setStats(null));
+    listItems({ photo: 1, size: wide ? 8 : 5 }).then((r) => setRecent(r.items)).catch(() => setRecent([]));
+    listItems({ soon: 1, sort: "deadline", size: 8 }).then((r) => setSoon(r.items)).catch(() => setSoon([]));
+  }, [wide]);
   useFocusEffect(
     useCallback(() => {
-      getStats().then(setStats).catch(() => setStats(null));
-      listItems({ photo: 1, size: wide ? 8 : 5 }).then((r) => setRecent(r.items)).catch(() => setRecent([]));
-      listItems({ soon: 1, sort: "deadline", size: 8 }).then((r) => setSoon(r.items)).catch(() => setSoon([]));
+      loadHome();
       refreshMe(); // 새 알림 확인
-    }, [version, wide]),
+    }, [version, loadHome]),
   );
+  // 보고 있는 동안 30초마다 조용히 새로 (새로 올라온 물건·찾아간 물건이 저절로 반영)
+  useAutoRefresh(() => (clearApiCache(), loadHome()));
 
   const search = (text?: string) => {
     const k = (text ?? kw).trim();

@@ -20,7 +20,7 @@ import { Button } from "@/components/ui";
 import { apiClaim, apiClaimAction, apiReportAbuse, IS_MOCK, type ReportReason } from "@/lib/api";
 import { ask, notify } from "@/lib/dialog";
 import { timeText } from "@/lib/format";
-import { useApp } from "@/lib/store";
+import { useApp, itemsChanged } from "@/lib/store";
 import { C, F } from "@/lib/theme";
 import type { ClaimResult, FoundItemDetail } from "@/lib/types";
 
@@ -47,7 +47,7 @@ export function ClaimBox({ item, reload }: { item: FoundItemDetail; reload: () =
           : await apiClaim(onsite ? { id: item.atcId } : { id: item.atcId, answer: a });
       setRes(r);
       setAnswer("");
-      if (r.result !== "question" && r.result !== "rejected") reload();
+      if (r.result !== "question" && r.result !== "rejected") (itemsChanged(), reload());
     } catch (e) {
       fail("확인하지 못했어요")(e);
     } finally {
@@ -59,14 +59,14 @@ export function ClaimBox({ item, reload }: { item: FoundItemDetail; reload: () =
       apiClaimAction({ claimId: mine!.id, action })
         .then((r) => {
           notify(r.message);
-          reload();
+          (itemsChanged(), reload());
         })
         .catch(fail("처리하지 못했어요")),
     );
 
   // 1) 이미 요청한 게 있으면 그 진행 상황
   if (mine && mine.status !== "못찾음") {
-    if (mine.status === "찾음") return <Box tone="ok" title="받은 물건이에요" text="다시 찾아서 다행이에요! 기록은 마이페이지 > 확인 요청에 남아 있어요." />;
+    if (mine.status === "찾음") return <Box tone="ok" title="찾은 물건이에요" text="다시 찾아서 다행이에요! 기록은 마이페이지 > 확인 요청에 남아 있어요." />;
     if (!mine.released)
       return (
         <Box tone="wait" step={2} title="주운 분의 확인을 기다리고 있어요" text={`질문은 통과했어요. 안전을 위해 주운 분이 답을 한 번 더 확인해요.\n늦어도 ${mine.waitHours}시간 뒤에는 위치가 공개돼요. 알림으로 알려 드릴게요.`}>
@@ -146,7 +146,7 @@ export function FinderBox({ item, reload }: { item: FoundItemDetail; reload: () 
       apiClaimAction({ claimId: id, action: "finder", ok })
         .then((r) => {
           notify(r.message.replace(/\*\*/g, ""));
-          reload();
+          (itemsChanged(), reload());
         })
         .catch(fail("처리하지 못했어요")),
     );
