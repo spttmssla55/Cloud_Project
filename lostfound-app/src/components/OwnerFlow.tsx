@@ -3,7 +3,7 @@
  *
  *   주인이라는 사람 (ClaimBox)
  *     [🙋 제 물건이에요] → 주운 분이 적은 특징으로 AI 가 만든 질문에 답하기 → AI 가 비교
- *     → 통과: 주운 분 확인 기다리기 (24시간 안에 답이 없으면 자동 공개)
+ *     → 통과: AI 가 맞다고 하면 바로 위치 공개
  *     → 공개: 정확한 위치 · 지도 → 받으면 [찾았어요] (끝내는 건 주인만 — 주운 분은 그 자리에 두고 갔을 수 있음)
  *     이어폰류는 질문 없이 '현장에서 내 휴대폰과 연결'로 확인
  *
@@ -263,7 +263,7 @@ export function LockedNote({ item }: { item: FoundItemDetail }) {
 
 /** 주인 확인 진행 단계 (확인을 시작한 사람에게만 보여 줌) */
 export function ClaimSteps({ step }: { step: 1 | 2 | 3 | 4 }) {
-  const names = ["질문에 답하기", "주운 분 확인", "만나서 받기"];
+  const names = ["질문에 답하기", "위치 확인", "찾았어요"];
   return (
     <View style={s.stepsWrap} accessibilityLabel={`주인 확인 ${Math.min(step, 3)}단계 중 ${names[Math.min(step, 3) - 1]}`}>
       <View style={s.steps}>

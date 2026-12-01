@@ -9,7 +9,7 @@ import { Button, ItemCard } from "@/components/ui";
 import { apiChangePassword, apiLinkEmail, apiMailNotify, apiPushTest, IS_MOCK } from "@/lib/api";
 import { enablePush, pushEnabled } from "@/lib/push";
 import { localYmd, relDate, timeText } from "@/lib/format";
-import { logout, markLostFound, readAllNotices, refreshMe, useApp } from "@/lib/store";
+import { logout, markLostFound, readAllNotices, refreshMe, useApp, deleteNotices } from "@/lib/store";
 import { C, F } from "@/lib/theme";
 import { centered } from "@/lib/layout";
 import type { FoundItem, LostItem } from "@/lib/types";
@@ -244,20 +244,29 @@ function MyPage() {
           (notices.length === 0 ? (
             <Empty text="아직 알림이 없어요. 잃어버린 물건과 비슷한 습득물이 등록되면 여기에 알려 드려요." />
           ) : (
-            notices.map((n) => (
-              <Pressable
-                key={n.id}
-                onPress={() => n.itemId && router.push({ pathname: "/item/[id]", params: { id: n.itemId, sn: "1" } })}
-                style={[st.notice, !n.read && { borderColor: C.deep }]}
-              >
-                {!n.read && <View style={st.unreadDot} />}
-                <View style={{ flex: 1 }}>
-                  <Text style={st.noticeText}>{n.text}</Text>
-                  <Text style={st.small}>{timeText(n.at)}</Text>
-                </View>
-                {!!n.itemId && <Text style={{ color: C.faint, fontSize: 20 }}>›</Text>}
-              </Pressable>
-            ))
+            <>
+              <View style={{ flexDirection: "row", justifyContent: "flex-end" }}>
+                <Pressable onPress={() => ask("알림을 모두 지울까요?", "지운 알림은 다시 볼 수 없어요.", "모두 지우기", () => deleteNotices("all"))} hitSlop={8} accessibilityRole="button">
+                  <Text style={st.clearAll}>모두 지우기</Text>
+                </Pressable>
+              </View>
+              {notices.map((n) => (
+                <Pressable
+                  key={n.id}
+                  onPress={() => n.itemId && router.push({ pathname: "/item/[id]", params: { id: n.itemId, sn: "1" } })}
+                  style={[st.notice, !n.read && { borderColor: C.deep }]}
+                >
+                  {!n.read && <View style={st.unreadDot} />}
+                  <View style={{ flex: 1 }}>
+                    <Text style={st.noticeText}>{n.text}</Text>
+                    <Text style={st.small}>{timeText(n.at)}</Text>
+                  </View>
+                  <Pressable onPress={() => deleteNotices([n.id])} hitSlop={10} style={st.noticeX} accessibilityRole="button" accessibilityLabel="이 알림 지우기">
+                    <Text style={st.noticeXText}>✕</Text>
+                  </Pressable>
+                </Pressable>
+              ))}
+            </>
           ))}
 
         {tab === "lost" && (
@@ -383,6 +392,9 @@ const st = StyleSheet.create({
   email: { fontSize: F.sm, color: C.sub },
   h2: { fontSize: F.xl, fontWeight: "800", color: C.ink },
   notice: { flexDirection: "row", alignItems: "center", gap: 10, padding: 14, borderRadius: 16, backgroundColor: C.card, borderWidth: 1, borderColor: C.line },
+  clearAll: { fontSize: F.sm, color: C.sub, fontWeight: "700", textDecorationLine: "underline", paddingVertical: 4 },
+  noticeX: { width: 30, height: 30, borderRadius: 15, alignItems: "center", justifyContent: "center", backgroundColor: C.paper2 },
+  noticeXText: { fontSize: 13, color: C.sub, fontWeight: "800" },
   noticeText: { fontSize: F.md, color: C.ink, lineHeight: 23, fontWeight: "600" },
   small: { fontSize: F.xs, color: C.sub, marginTop: 3 },
   lost: { padding: 16, borderRadius: 18, backgroundColor: C.card, borderWidth: 1, borderColor: C.line },

@@ -5,7 +5,7 @@
  * 목업 모드: 앱을 끄면 사라지는 메모리 저장 (mock-chat.ts 가 addFoundItem / addLost 를 부른다).
  */
 import { useSyncExternalStore } from "react";
-import { apiLogin, apiSignup, apiLostFound, apiMe, apiReadNotices, clearApiCache, IS_MOCK, setToken } from "./api";
+import { apiDeleteNotices, apiLogin, apiSignup, apiLostFound, apiMe, apiReadNotices, clearApiCache, IS_MOCK, setToken } from "./api";
 import { MOCK_ITEMS } from "./mock-data";
 import { loadSession, saveSession } from "./session";
 import type { FoundItem, LostItem, Notice, SignupForm, User, MyClaimRow } from "./types";
@@ -110,6 +110,12 @@ export async function readAllNotices() {
     return refreshMe();
   }
   set({ notices: state.notices.map((n) => ({ ...n, read: true })) });
+}
+
+/** 알림 지우기 (화면에서 바로 빼고, 서버에도 지움) */
+export async function deleteNotices(ids: string[] | "all") {
+  set({ notices: ids === "all" ? [] : state.notices.filter((n) => !ids.includes(n.id)) });
+  if (!IS_MOCK) await apiDeleteNotices(ids).catch(() => refreshMe());
 }
 
 /* ───── 아래는 목업 모드 전용 (실제로는 서버의 chat.py · matching.py 가 한다) ───── */

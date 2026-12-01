@@ -419,7 +419,7 @@ function UsersTab() {
     admin.users(qText).then((r) => setRows(r.users)).catch((e) => notify("불러오지 못했어요", (e as Error).message)).finally(() => setLoading(false));
   }, [qText]);
   useEffect(load, []); // eslint-disable-line react-hooks/exhaustive-deps
-  const act = (u: AdminUser, action: "ban" | "unban" | "make_admin" | "remove_admin", label: string) =>
+  const act = (u: AdminUser, action: "ban" | "unban" | "make_admin" | "remove_admin" | "unlock_claims", label: string) =>
     ask(`${u.name}님을 ${label}할까요?`, action === "ban" ? "바로 로그아웃되고 다시 로그인할 수 없어요." : undefined, label, () => run(admin.userAction(u.id, action, "운영 정책 위반"), load));
   return (
     <Page loading={loading} reload={load}>
@@ -444,6 +444,8 @@ function UsersTab() {
           {me?.id !== u.id && (
             <View style={st.actions}>
               {u.banned ? <Mini title="정지 해제" kind="solid" onPress={() => act(u, "unban", "정지 해제")} /> : <Mini title="이용 정지" kind="danger" onPress={() => act(u, "ban", "정지")} />}
+              {/* '오늘은 확인 요청을 너무 많이 했어요'로 막힌 사람 → 바로 다시 할 수 있게 */}
+              <Mini title="요청 제한 풀기" onPress={() => act(u, "unlock_claims", "확인 요청 제한 풀기")} />
               {u.role === "admin" ? <Mini title="운영자 해제" onPress={() => act(u, "remove_admin", "운영자 해제")} /> : <Mini title="운영자 지정" onPress={() => act(u, "make_admin", "운영자로 지정")} />}
             </View>
           )}
