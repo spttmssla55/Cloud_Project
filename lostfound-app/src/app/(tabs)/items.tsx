@@ -9,6 +9,7 @@ import { ActivityIndicator, FlatList, Modal, Pressable, ScrollView, StyleSheet, 
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { DateRangePicker, shortRange, type Range } from "@/components/DateRangePicker";
 import { SearchBox } from "@/components/SearchBox";
+import { useContentWidth } from "@/lib/layout";
 import { Button, Chip, ItemCard, ProductCard } from "@/components/ui";
 import { IS_MOCK, listItems } from "@/lib/api";
 import { categoryName, localYmd } from "@/lib/format";
@@ -68,7 +69,7 @@ export default function ItemsScreen() {
   // 홈 '오늘 새로 들어온 물건' → days, 홈 검색·챗봇 '비슷한 물건 전체 보기' → category·from·keyword (t 는 같은 조건으로 또 와도 다시 적용하려고)
   const params = useLocalSearchParams<{ days?: string; category?: string; from?: string; keyword?: string; soon?: string; new?: string; near?: string; nearName?: string; t?: string }>();
   const version = useApp((s) => s.version);
-  const { width } = useWindowDimensions();
+  const contentW = useContentWidth();
   const [items, setItems] = useState<FoundItem[] | null>(null);
   const [page, setPage] = useState(1);
   const [hasMore, setHasMore] = useState(false);
@@ -169,9 +170,10 @@ export default function ItemsScreen() {
   const filterCount = active.filter((a) => a.key !== "kw" && a.key !== "near" && a.key !== "new").length;
 
   // 격자: 화면 너비에 맞춰 2줄 (넓은 화면은 3~4줄)
-  const cols = width >= 900 ? 4 : width >= 640 ? 3 : 2;
+  const cw = Math.min(contentW, 1100); // 왼쪽 메뉴를 뺀 본문 폭 기준 (전에는 창 전체 폭이라 오른쪽 카드가 잘렸음)
+  const cols = cw >= 860 ? 4 : cw >= 600 ? 3 : 2;
   const gap = 12;
-  const cardW = Math.floor((Math.min(width, 1100) - 32 - gap * (cols - 1)) / cols);
+  const cardW = Math.floor((cw - 32 - gap * (cols - 1)) / cols);
 
   const header = (
     <View style={{ paddingTop: 12, paddingBottom: 4 }}>

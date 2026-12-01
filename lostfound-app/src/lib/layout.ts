@@ -6,6 +6,13 @@
 import { Platform, useWindowDimensions, type ViewStyle } from "react-native";
 
 export const WIDE_MIN = 900;
+export const SIDE_W = 232; // PC 웹 왼쪽 메뉴 너비 (본문 폭 계산할 때 빼야 오른쪽이 안 잘림)
+
+/** 본문에 실제로 쓸 수 있는 가로 폭 (PC 웹이면 왼쪽 메뉴를 뺌) */
+export function useContentWidth(): number {
+  const { width } = useWindowDimensions();
+  return Platform.OS === "web" && width >= WIDE_MIN ? width - SIDE_W : width;
+}
 
 export function useWide(): boolean {
   const { width } = useWindowDimensions();

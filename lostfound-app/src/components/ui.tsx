@@ -88,8 +88,36 @@ export function ItemCard({ item }: { item: FoundItem }) {
           {item.status !== "보관중" && <StatusBadge status={item.status} />}
         </View>
         {urg && <DeadlineLine urg={urg} />}
+        {item.match && <MatchBars match={item.match} />}
       </View>
     </Pressable>
+  );
+}
+
+/** 왜 비슷한지: 항목별 일치도 막대 (종류·색·이름·날짜·장소·사진) + 전체 점수 */
+const MATCH_LABEL: [string, string][] = [["kind", "종류"], ["color", "색"], ["name", "이름"], ["date", "날짜"], ["place", "장소"], ["photo", "사진"]];
+export function MatchBars({ match }: { match: NonNullable<FoundItem["match"]> }) {
+  const tone = match.score >= 75 ? C.ok : match.score >= 55 ? C.brand : C.sub;
+  return (
+    <View style={s.mWrap} accessibilityLabel={`일치도 ${match.score}점`}>
+      <View style={s.mHead}>
+        <Text style={[s.mScore, { color: tone }]}>일치도 {match.score}점</Text>
+        {!!match.reason && <Text style={s.mReason} numberOfLines={1}>{match.reason}</Text>}
+      </View>
+      <View style={s.mRow}>
+        {MATCH_LABEL.map(([k, label]) => {
+          const v = match.parts[k as keyof typeof match.parts];
+          return (
+            <View key={k} style={s.mCell}>
+              <View style={s.mTrack}>
+                {v != null && <View style={[s.mFill, { width: `${Math.round(Number(v) * 100)}%`, backgroundColor: Number(v) >= 0.7 ? C.ok : Number(v) >= 0.4 ? C.brand : C.faint }]} />}
+              </View>
+              <Text style={s.mLabel}>{v == null ? `${label} -` : label}</Text>
+            </View>
+          );
+        })}
+      </View>
+    </View>
   );
 }
 
@@ -173,6 +201,15 @@ export function Chip({ label, on, onPress, disabled }: { label: string; on?: boo
 }
 
 export const s = StyleSheet.create({
+  mWrap: { marginTop: 6, gap: 4 },
+  mHead: { flexDirection: "row", alignItems: "center", gap: 6 },
+  mScore: { fontSize: 12, fontWeight: "900" },
+  mReason: { flex: 1, fontSize: 11, color: C.sub },
+  mRow: { flexDirection: "row", gap: 4 },
+  mCell: { flex: 1, gap: 2 },
+  mTrack: { height: 5, borderRadius: 3, backgroundColor: C.paper2, overflow: "hidden" },
+  mFill: { height: 5, borderRadius: 3 },
+  mLabel: { fontSize: 10, color: C.sub, textAlign: "center" },
   blurTag: { position: "absolute", left: 8, bottom: 8, flexDirection: "row", alignItems: "center", gap: 5, backgroundColor: "rgba(15,23,42,0.6)", borderRadius: 8, paddingHorizontal: 7, paddingVertical: 4 },
   blurText: { color: "#fff", fontSize: 12, fontWeight: "800" },
   thumbEmpty: { backgroundColor: C.paper2, alignItems: "center", justifyContent: "center", paddingHorizontal: 6 },

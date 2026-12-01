@@ -23,7 +23,9 @@ export interface FoundItem {
   clrNm?: string; // 색상명
   fdSbjt: string; // 게시제목
   fdFilePathImg?: string; // 사진 URL (없으면 기본 그림)
-  photoBlur?: boolean; // 사용자 제보 물건: 주인 확인 전이라 흐린 공개용 사진 (선명한 원본은 확인 후)
+  photoBlur?: boolean;
+  /** 비슷한 물건으로 보여 줄 때: 항목별 일치도 (0~1, 사진은 비교 못 하면 null) */
+  match?: { score: number; reason?: string; parts: Partial<Record<"kind" | "color" | "name" | "date" | "place" | "photo", number | null>> }; // 사용자 제보 물건: 주인 확인 전이라 흐린 공개용 사진 (선명한 원본은 확인 후)
   depPlace: string; // 보관장소
   fdYmd: string; // 습득일자 YYYY-MM-DD
   status: Status;

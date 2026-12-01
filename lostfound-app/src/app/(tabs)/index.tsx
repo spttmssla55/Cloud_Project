@@ -5,7 +5,7 @@
  */
 import { router, useFocusEffect } from "expo-router";
 import { useCallback, useState } from "react";
-import { Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from "react-native";
+import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Logo } from "@/components/Logo";
 import { HomePopup } from "@/components/HomePopup";
@@ -13,7 +13,7 @@ import { SearchBox } from "@/components/SearchBox";
 import { Icon, type IconName } from "@/components/Icon";
 import { ItemCard, ProductCard } from "@/components/ui";
 import { getStats, IS_MOCK, listItems } from "@/lib/api";
-import { centered, useWide } from "@/lib/layout";
+import { centered, useContentWidth, useWide } from "@/lib/layout";
 import { refreshMe, useApp } from "@/lib/store";
 import { C, F } from "@/lib/theme";
 import type { FoundItem, Stats } from "@/lib/types";
@@ -23,10 +23,11 @@ const fmt = (n?: number) => (n == null ? "–" : n.toLocaleString("ko-KR"));
 export default function HomeScreen() {
   const top = useSafeAreaInsets().top;
   const wide = useWide();
-  const { width } = useWindowDimensions();
-  // PC 웹 오른쪽 칸의 사진 카드 크기 (한 줄에 4개)
-  const rightW = Math.min(width - 232, 1240) - 80 - 380 - 40;
-  const cardW = Math.max(120, Math.floor((rightW - 3 * 14) / 4));
+  const contentW = useContentWidth();
+  // PC 웹 오른쪽 칸의 사진 카드 크기: 칸 폭에 맞춰 한 줄에 2~4개 (창이 좁아도 안 잘리게)
+  const rightW = Math.max(160, Math.min(contentW, 1240) - 80 - 380 - 40);
+  const homeCols = Math.max(1, Math.min(4, Math.floor((rightW + 14) / (150 + 14))));
+  const cardW = Math.floor((rightW - 14 * (homeCols - 1)) / homeCols);
   const [stats, setStats] = useState<Stats | null>(null);
   const [recent, setRecent] = useState<FoundItem[] | null>(null);
   const [soon, setSoon] = useState<FoundItem[]>([]);
