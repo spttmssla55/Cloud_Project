@@ -185,7 +185,8 @@ export function FinderBox({ item, reload }: { item: FoundItemDetail; reload: () 
               {!!c.aiReason && <Text style={s.small}>{c.aiReason}</Text>}
             </>
           )}
-          {c.finderOk === null ? (
+          {/* 예전 요청(AI 판단 전 방식)만 주운 사람이 직접 판단. AI 가 판단한 요청은 자동 */}
+          {c.finderOk === null && c.by !== "ai" ? (
             <View style={{ flexDirection: "row", gap: 8 }}>
               <Button title="맞아요" style={{ flex: 1 }} onPress={() => decide(c.id, true)} />
               <Button title="아니에요" kind="line" style={{ flex: 1 }} onPress={() => decide(c.id, false)} />
@@ -205,10 +206,6 @@ export function FinderBox({ item, reload }: { item: FoundItemDetail; reload: () 
                 />
                 <Button title="전달 완료" disabled={(codes[c.id] ?? "").length !== 4} onPress={() => handover(c.id)} />
               </View>
-              {/* AI 가 통과시켰어도 주운 사람이 보기에 이상하면 되돌릴 수 있게 */}
-              <Pressable onPress={() => decide(c.id, false)} hitSlop={8} accessibilityRole="button">
-                <Text style={[s.small, { textDecorationLine: "underline" }]}>주인이 아닌 것 같아요 (요청 취소)</Text>
-              </Pressable>
             </>
           )}
         </View>
