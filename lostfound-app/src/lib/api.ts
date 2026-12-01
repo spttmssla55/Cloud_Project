@@ -18,7 +18,7 @@
 import { MOCK_ITEMS } from "./mock-data";
 import { mockChat } from "./mock-chat";
 import { hasPhoto, localYmd } from "./format";
-import type { AdminItemRow, AdminLog, AdminReport, AdminUser, AdminPopup, AdminStats, ChatReply, ChatRequest, Claim, ClaimResult, FoundItem, FoundItemDetail, Insights, ListPage, ListQuery, MapPlace, MyData, SignupForm, Stats, SuggestResult, User } from "./types";
+import type { AdminItemRow, AdminLog, AdminReport, AdminUser, AdminPopup, AdminStats, ChatReply, ChatRequest, Claim, ClaimResult, FoundItem, FoundItemDetail, Insights, ListPage, ListQuery, MyData, SignupForm, Stats, SuggestResult, User } from "./types";
 
 const API = (process.env.EXPO_PUBLIC_API_URL || "").replace(/\/$/, "");
 export const IS_MOCK = !API;

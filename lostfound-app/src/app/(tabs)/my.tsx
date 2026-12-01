@@ -3,7 +3,7 @@
  */
 import { router, useFocusEffect } from "expo-router";
 import { useCallback, useEffect, useState } from "react";
-import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { EmailVerify, LoginForm, PasswordField } from "@/components/auth";
 import { Button, ItemCard } from "@/components/ui";
 import { apiChangePassword, apiLinkEmail, apiMailNotify, apiPushTest, IS_MOCK } from "@/lib/api";
@@ -348,18 +348,6 @@ function LostCard({ lost }: { lost: LostItem }) {
         {!done && <Button title="찾았어요" onPress={() => markLostFound(lost.id)} style={{ minHeight: 44 }} />}
       </View>
       {open && <View style={{ gap: 8, marginTop: 10 }}>{matches.map((it) => <ItemCard key={it.atcId} item={it} />)}</View>}
-    </View>
-  );
-}
-
-function Section({ title, count, children }: { title: string; count?: string; children: React.ReactNode }) {
-  return (
-    <View style={{ marginTop: 26, gap: 10 }}>
-      <View style={{ flexDirection: "row", alignItems: "baseline", gap: 8 }}>
-        <Text style={st.h2}>{title}</Text>
-        {count && <Text style={{ color: C.brand, fontWeight: "700", fontSize: F.sm }}>{count}</Text>}
-      </View>
-      {children}
     </View>
   );
 }

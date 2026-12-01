@@ -5,7 +5,7 @@
  *   + [제 물건이에요] → AI 본인 확인 (운영자 없이 자동)
  */
 import { accText, preciseLocation, TRUST_M } from "@/lib/location";
-import { router, useLocalSearchParams } from "expo-router";
+import { useLocalSearchParams } from "expo-router";
 import { useEffect, useMemo, useState } from "react";
 import { ActivityIndicator, Linking, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import LeafletMap from "@/components/LeafletMap";

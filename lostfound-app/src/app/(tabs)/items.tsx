@@ -9,7 +9,6 @@ import { ActivityIndicator, FlatList, Modal, Pressable, ScrollView, StyleSheet, 
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { DateRangePicker, shortRange, type Range } from "@/components/DateRangePicker";
 import { SearchBox } from "@/components/SearchBox";
-import { Icon } from "@/components/Icon";
 import { Button, Chip, ItemCard, ProductCard } from "@/components/ui";
 import { IS_MOCK, listItems } from "@/lib/api";
 import { categoryName, localYmd } from "@/lib/format";
