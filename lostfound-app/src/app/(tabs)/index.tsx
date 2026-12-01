@@ -48,7 +48,7 @@ export default function HomeScreen() {
       refreshMe(); // 새 알림 확인
     }, [version, loadHome]),
   );
-  // 보고 있는 동안 30초마다 조용히 새로 (새로 올라온 물건·찾아간 물건이 저절로 반영)
+  // 누가 새로 올리거나 찾아가면 저절로 반영 (새로고침 필요 없음)
   useAutoRefresh(() => (clearApiCache(), loadHome()));
 
   const search = (text?: string) => {

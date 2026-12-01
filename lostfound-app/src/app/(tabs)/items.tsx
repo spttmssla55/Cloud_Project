@@ -136,7 +136,7 @@ export default function ItemsScreen() {
     }, [f, applied, category, near, fresh, version]), // eslint-disable-line react-hooks/exhaustive-deps
   );
 
-  // 보고 있는 동안 30초마다 조용히 새로 (첫 쪽을 보고 있을 때만 — 아래로 넘겨 보는 중엔 자리가 바뀌지 않게)
+  // 누가 새로 올리거나 찾아가면 조용히 새로 (첫 쪽을 보고 있을 때만 — 아래로 넘겨 보는 중엔 자리가 바뀌지 않게)
   useAutoRefresh(() => {
     if (page !== 1 || loadingMore || !items) return;
     const id = reqId.current;

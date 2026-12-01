@@ -113,6 +113,12 @@ export async function suggestItems(text: string): Promise<SuggestResult> {
   return cachedGet<SuggestResult>(`/items?suggest=${encodeURIComponent(t)}`).then((r) => ({ items: r.items ?? [], place: r.place }));
 }
 
+/** '바뀐 게 있나?' (10초마다, 캐시 안 씀) — autoRefresh.ts */
+export async function livePing(): Promise<{ v: string }> {
+  if (IS_MOCK) return { v: `${MOCK_ITEMS.length}|${MOCK_ITEMS.map((it) => it.status).join("")}` };
+  return call<{ v: string }>("/stats?ping=1");
+}
+
 /** 홈 화면 숫자: 보관 중인 습득물 수, 오늘 들어온 수 */
 export async function getStats(): Promise<Stats> {
   if (IS_MOCK) {

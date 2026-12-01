@@ -30,17 +30,18 @@ import { Icon } from "@/components/Icon";
 import { ItemCard, Thumb } from "@/components/ui";
 import { IS_MOCK, sendChat } from "@/lib/api";
 import { accText, preciseLocation, TRUST_M, type Fix } from "@/lib/location";
-import { itemsChanged, refreshMe } from "@/lib/store";
+import { CHAT_SAVE_KEY, itemsChanged, refreshMe, useApp } from "@/lib/store";
 import { C, F } from "@/lib/theme";
 import { centered } from "@/lib/layout";
 import type { Analysis, BotMessage, ChatRequest, ChatState, QuickReply } from "@/lib/types";
 import { notify } from "@/lib/dialog";
 import { load as loadStored, save as saveStored } from "@/lib/storage";
 
-/** 대화 저장: 앱을 껐다 켜도(웹은 새로 고침해도) 하던 등록·찾기를 이어서 한다. 하루 지나면 새로 시작 */
-const SAVE_KEY = "chat:v1";
+/** 대화 저장: 앱을 껐다 켜도(웹은 새로 고침해도) 하던 등록·찾기를 이어서 한다. 하루 지나면 새로 시작
+ *  누구의 대화인지(who)도 같이 저장 → 로그인·로그아웃·다른 계정이면 처음부터 */
+const SAVE_KEY = CHAT_SAVE_KEY;
 const KEEP_MS = 24 * 3600 * 1000;
-type Saved = { at: number; lines: Line[]; state: ChatState; lastMode?: ChatState["mode"]; quick: QuickReply[] };
+type Saved = { at: number; who?: string; lines: Line[]; state: ChatState; lastMode?: ChatState["mode"]; quick: QuickReply[] };
 
 type Photo = NonNullable<ChatRequest["image"]>;
 type Line = { who: "me"; text: string; image?: string } | { who: "bot"; msg: BotMessage };
@@ -71,11 +72,26 @@ export default function ChatScreen() {
   const scrollRef = useRef<ScrollViewInstance>(null);
   const inputRef = useRef<TextInputInstance>(null);
   const [restored, setRestored] = useState(false);
+  const uid = useApp((s) => s.user?.id ?? "");
+  const prevUid = useRef(uid);
+
+  // 계정이 바뀌면(로그인·로그아웃·다른 계정) 화면의 대화도 처음부터. 앱을 켤 때 로그인이 이어지는 경우는 저장된 대화를 그대로 둠
+  useEffect(() => {
+    if (prevUid.current === uid) return;
+    prevUid.current = uid;
+    loadStored<Saved>(SAVE_KEY).then((saved) => {
+      if (saved && saved.who === uid) return; // 앱을 켤 때 로그인이 이어진 같은 사람 (새 로그인·로그아웃이면 store 가 이미 지워 둠)
+      reset();
+      saveStored(SAVE_KEY, null);
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [uid]);
 
   // 저장해 둔 대화 불러오기 (목록 탭의 버튼으로 새로 시작할 때는 건너뜀)
   useEffect(() => {
     loadStored<Saved>(SAVE_KEY).then((saved) => {
-      if (saved && Date.now() - saved.at < KEEP_MS && saved.lines?.length > 1 && start !== "found" && start !== "lost") {
+      const mine = !saved?.who || !uid || saved.who === uid; // 다른 계정이 하던 대화면 안 불러옴
+      if (saved && mine && Date.now() - saved.at < KEEP_MS && saved.lines?.length > 1 && start !== "found" && start !== "lost") {
         setLines(saved.lines);
         setState(saved.state ?? {});
         setLastMode(saved.lastMode);
@@ -90,8 +106,8 @@ export default function ChatScreen() {
   useEffect(() => {
     if (!restored || busy) return;
     const slim = lines.slice(-60).map((l) => (l.who === "me" && l.image ? { who: "me" as const, text: l.text || "(사진)" } : l));
-    saveStored(SAVE_KEY, lines.length > 1 ? ({ at: Date.now(), lines: slim, state, lastMode, quick } satisfies Saved) : null);
-  }, [restored, busy, lines, state, lastMode, quick]);
+    saveStored(SAVE_KEY, lines.length > 1 ? ({ at: Date.now(), who: uid, lines: slim, state, lastMode, quick } satisfies Saved) : null);
+  }, [restored, busy, lines, state, lastMode, quick]); // uid 는 일부러 뺌: 계정이 바뀐 순간 이전 대화를 새 계정 이름으로 저장하지 않게
 
   // 목록 탭의 "주웠어요 / 잃어버렸어요" 버튼으로 들어오면 처음부터 바로 시작
   useEffect(() => {

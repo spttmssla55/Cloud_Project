@@ -75,6 +75,11 @@ function load(){
   }).catch(function(){if(s===seq)msg("불러오지 못했어요. 인터넷을 확인해 주세요")});
 }
 map.on("moveend",function(){clearTimeout(timer);timer=setTimeout(load,350)});load();
+// 새로고침 안 해도: 10초마다 '바뀐 게 있나?'만 물어보고, 바뀌었으면 핀을 다시 그림 (말풍선을 열어 보는 중엔 기다림)
+var liveV="";setInterval(function(){
+  if(document.visibilityState==="hidden"||document.querySelector(".leaflet-popup"))return;
+  fetch(C.api+"/stats?ping=1").then(function(r){return r.json()}).then(function(d){if(liveV&&d.v&&d.v!==liveV)load();if(d.v)liveV=d.v}).catch(function(){});
+},10000);
 setTimeout(function(){map.invalidateSize()},400);
 document.addEventListener("click",function(e){var t=e.target.closest("[data-open],[data-list],[data-url]");if(!t)return;e.preventDefault();
   if(t.dataset.open)send({type:"open",atcId:t.dataset.open});else if(t.dataset.list)send({type:"list",keyword:t.dataset.list});else send({type:"url",url:t.dataset.url})});

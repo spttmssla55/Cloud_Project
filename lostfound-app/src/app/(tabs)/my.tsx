@@ -9,6 +9,7 @@ import { Button, ItemCard } from "@/components/ui";
 import { apiChangePassword, apiLinkEmail, apiMailNotify, apiPushTest, IS_MOCK } from "@/lib/api";
 import { enablePush, pushEnabled } from "@/lib/push";
 import { localYmd, relDate, timeText } from "@/lib/format";
+import { useAutoRefresh } from "@/lib/autoRefresh";
 import { logout, markLostFound, readAllNotices, refreshMe, useApp, deleteNotices } from "@/lib/store";
 import { C, F } from "@/lib/theme";
 import { centered } from "@/lib/layout";
@@ -176,6 +177,8 @@ function MyPage() {
       refreshMe();
     }, []),
   );
+  // 보고 있는 동안: 물건 상태가 바뀌면 바로, 아니어도 20초마다 (새 알림·확인 요청)
+  useAutoRefresh(refreshMe, 20000);
 
   // 알림 탭을 보면 읽은 것으로 처리 (조금 뒤에, 새 알림 표시를 한 번은 보게)
   useFocusEffect(

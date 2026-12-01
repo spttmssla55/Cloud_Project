@@ -15,6 +15,7 @@ import { apiReportItem, getItem, IS_MOCK } from "@/lib/api";
 import { ddayText, deadlineOf, directionsUrl, OFFICE_HOURS, relDate, tagNo, timeText, urgency } from "@/lib/format";
 import { pathHtml } from "@/lib/mapHtml";
 import { itemsChanged, useApp } from "@/lib/store";
+import { useAutoRefresh } from "@/lib/autoRefresh";
 import { C, F, MONO } from "@/lib/theme";
 import { centered, useWide } from "@/lib/layout";
 import type { FoundItemDetail } from "@/lib/types";
@@ -46,6 +47,8 @@ export default function ItemScreen() {
   useEffect(() => {
     load();
   }, [id, sn, userId]); // eslint-disable-line react-hooks/exhaustive-deps
+  // 보고 있는 동안 상태가 바뀌면(주인 확인·위치 이동·찾음) 저절로 새로
+  useAutoRefresh(load);
 
   const path = item?.path ?? [];
   const mapHtml = useMemo(() => (path.length ? pathHtml({ points: path, name: item?.fdPrdtNm ?? "" }) : ""), [item]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -199,7 +202,7 @@ export default function ItemScreen() {
               <Text style={st.panelTitle}>어디로 옮기셨어요?</Text>
               <TextInput value={movePlace} onChangeText={setMovePlace} placeholder="예: 학생회관 1층 경비실" placeholderTextColor={C.faint} style={[st.input, { minHeight: 48 }]} maxLength={60} />
               <Button title="지금 내 위치로 기록 (옮긴 곳에 있을 때)" disabled={sending} onPress={() => reportMove(true)} />
-              <Button title="장소 이름만 기록" kind="line" disabled={sending} onPress={() => reportMove(false)} />
+              <Button title="작성한 장소로 기록" kind="line" disabled={sending} onPress={() => reportMove(false)} />
             </View>
           )}
         </View>

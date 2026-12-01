@@ -11,6 +11,7 @@ import { admin, apiAdminClaims, apiAdminStats } from "@/lib/api";
 import { ask, notify } from "@/lib/dialog";
 import { timeText } from "@/lib/format";
 import { useApp } from "@/lib/store";
+import { useAutoRefresh } from "@/lib/autoRefresh";
 import { C, F } from "@/lib/theme";
 import { centered } from "@/lib/layout";
 import type { AdminItemRow, AdminLog, AdminPopup, AdminReport, AdminStats, AdminUser, Claim } from "@/lib/types";
@@ -74,7 +75,8 @@ export default function AdminScreen() {
 }
 
 /* ───── 공통 ───── */
-function Page({ loading, reload, children }: { loading: boolean; reload: () => void; children: React.ReactNode }) {
+function Page({ loading, reload, children, auto = true }: { loading: boolean; reload: () => void; children: React.ReactNode; auto?: boolean }) {
+  useAutoRefresh(() => auto && reload()); // 새 확인 요청·신고·물건이 들어오면 저절로 새로 (팝업 편집 중엔 안 함 — 쓰던 글이 지워지지 않게)
   return (
     <ScrollView contentContainerStyle={[{ padding: 16, gap: 10, paddingBottom: 40 }, centered(1100)]} refreshControl={<RefreshControl refreshing={loading} onRefresh={reload} />}>
       {children}
@@ -505,7 +507,7 @@ function PopupTab() {
     </View>
   );
   return (
-    <Page loading={false} reload={load}>
+    <Page loading={false} reload={load} auto={false}>
       <View style={[st.card, { flexDirection: "row", alignItems: "center", gap: 10 }]}>
         <View style={[st.dot, { backgroundColor: p.active ? "#2B8A3E" : C.faint }]} />
         <View style={{ flex: 1 }}>

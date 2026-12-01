@@ -8,6 +8,7 @@ import { useSyncExternalStore } from "react";
 import { apiDeleteNotices, apiLogin, apiSignup, apiLostFound, apiMe, apiReadNotices, clearApiCache, IS_MOCK, setToken } from "./api";
 import { MOCK_ITEMS } from "./mock-data";
 import { loadSession, saveSession } from "./session";
+import { save as saveStored } from "./storage";
 import type { FoundItem, LostItem, Notice, SignupForm, User, MyClaimRow } from "./types";
 
 interface AppState {
@@ -41,8 +42,13 @@ export function useApp<T>(pick: (s: AppState) => T): T {
 export const getApp = () => state;
 
 /* ───── 로그인 · 회원가입 ───── */
+/** AI봇 대화 저장 이름. 로그인·로그아웃하면 지움 → 다른 계정에 이전 대화가 남지 않음 */
+export const CHAT_SAVE_KEY = "chat:v1";
+
 async function signedIn(token: string, user: User) {
   setToken(token);
+  await saveStored(CHAT_SAVE_KEY, null); // 새로 로그인 → 챗봇 처음부터
+  clearApiCache();
   set({ user });
   await saveSession({ token, user }); // 앱을 다시 켜도 로그인 유지
   await refreshMe();
@@ -69,6 +75,8 @@ export async function signup(f: SignupForm) {
 export function logout() {
   setToken(null);
   saveSession(null);
+  saveStored(CHAT_SAVE_KEY, null); // 로그아웃 → 챗봇 처음부터
+  clearApiCache();
   set({ user: null, myItems: [], lost: [], notices: [], claims: [] });
 }
 
