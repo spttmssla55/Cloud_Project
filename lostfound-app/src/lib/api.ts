@@ -18,7 +18,7 @@
 import { MOCK_ITEMS } from "./mock-data";
 import { mockChat } from "./mock-chat";
 import { hasPhoto, localYmd } from "./format";
-import type { AdminItemRow, AdminLog, AdminReport, AdminUser, AdminPopup, AdminStats, ChatReply, ChatRequest, Claim, ClaimResult, FoundItem, FoundItemDetail, Insights, ListPage, ListQuery, MyData, SignupForm, Stats, SuggestResult, User } from "./types";
+import type { AdminItemRow, AdminLog, AdminReport, AdminUser, AdminPopup, AdminStats, ChatReply, ChatRequest, Claim, ClaimResult, FoundItem, FoundItemDetail, Insights, ListPage, ListQuery, MyData, SignupForm, HomeData, Stats, SuggestResult, User } from "./types";
 
 const API = (process.env.EXPO_PUBLIC_API_URL || "").replace(/\/$/, "");
 export const IS_MOCK = !API;
@@ -117,6 +117,15 @@ export async function suggestItems(text: string): Promise<SuggestResult> {
 export async function livePing(): Promise<{ v: string }> {
   if (IS_MOCK) return { v: `${MOCK_ITEMS.length}|${MOCK_ITEMS.map((it) => it.status).join("")}` };
   return call<{ v: string }>("/stats?ping=1");
+}
+
+/** 홈 화면 한 번에: 숫자 + 최근 물건 + 기한 임박 (요청 3번 → 1번) */
+export async function getHome(n: number): Promise<HomeData> {
+  if (IS_MOCK) {
+    const [s, r, k] = await Promise.all([getStats(), listItems({ photo: 1, size: n }), listItems({ soon: 1, sort: "deadline", size: 8 })]);
+    return { ...s, recent: r.items, soon: k.items };
+  }
+  return cachedGet<HomeData>(`/stats?home=1&n=${n}`);
 }
 
 /** 홈 화면 숫자: 보관 중인 습득물 수, 오늘 들어온 수 */

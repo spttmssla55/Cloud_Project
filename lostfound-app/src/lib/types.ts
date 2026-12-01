@@ -355,6 +355,11 @@ export interface Stats {
   today: number; // 오늘 새로 들어온 습득물 수
   popup?: SitePopup; // 운영자가 켠 홈 안내 팝업 (꺼져 있으면 없음)
 }
+/** 홈 화면 한 번에 (GET /stats?home=1) */
+export interface HomeData extends Stats {
+  recent: FoundItem[]; // 사진 있는 최근 물건
+  soon: FoundItem[]; // 보관 기한 임박
+}
 
 /** 홈 안내 팝업 (운영자 페이지 '팝업' 탭에서 켜고 끔) */
 export interface SitePopup {

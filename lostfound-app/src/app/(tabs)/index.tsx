@@ -12,7 +12,7 @@ import { HomePopup } from "@/components/HomePopup";
 import { SearchBox } from "@/components/SearchBox";
 import { Icon, type IconName } from "@/components/Icon";
 import { ItemCard, ProductCard } from "@/components/ui";
-import { clearApiCache, getStats, IS_MOCK, listItems } from "@/lib/api";
+import { clearApiCache, getHome, IS_MOCK } from "@/lib/api";
 import { centered, useContentWidth, useWide } from "@/lib/layout";
 import { useAutoRefresh } from "@/lib/autoRefresh";
 import { refreshMe, useApp } from "@/lib/store";
@@ -38,9 +38,13 @@ export default function HomeScreen() {
   const user = useApp((s) => s.user);
 
   const loadHome = useCallback(() => {
-    getStats().then(setStats).catch(() => setStats(null));
-    listItems({ photo: 1, size: wide ? 8 : 5 }).then((r) => setRecent(r.items)).catch(() => setRecent([]));
-    listItems({ soon: 1, sort: "deadline", size: 8 }).then((r) => setSoon(r.items)).catch(() => setSoon([]));
+    getHome(wide ? 8 : 5)
+      .then((h) => {
+        setStats({ total: h.total, today: h.today, popup: h.popup });
+        setRecent(h.recent);
+        setSoon(h.soon);
+      })
+      .catch(() => (setStats(null), setRecent([]), setSoon([])));
   }, [wide]);
   useFocusEffect(
     useCallback(() => {

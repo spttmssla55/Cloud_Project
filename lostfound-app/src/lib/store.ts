@@ -49,6 +49,7 @@ export const CHAT_SAVE_KEY = "chat:v1";
 async function signedIn(token: string, user: User) {
   setToken(token);
   await saveStored(CHAT_SAVE_KEY, null); // 새로 로그인 → 챗봇 처음부터
+  meAt = 0; // 다른 계정이면 바로 새로 받게
   clearApiCache();
   set({ user });
   await saveSession({ token, user }); // 앱을 다시 켜도 로그인 유지
@@ -77,6 +78,7 @@ export function logout() {
   setToken(null);
   saveSession(null);
   saveStored(CHAT_SAVE_KEY, null); // 로그아웃 → 챗봇 처음부터
+  meAt = 0;
   clearApiCache();
   set({ user: null, myItems: [], lost: [], notices: [], claims: [] });
 }
@@ -92,8 +94,18 @@ export async function restoreSession() {
 }
 
 /** 서버에서 마이페이지 데이터 새로 가져오기 (챗봇 등록 뒤, 화면에 들어올 때) */
-export async function refreshMe() {
-  if (IS_MOCK || !state.user) return;
+/** 같은 순간에 여러 화면이 불러도 서버에는 한 번만 (앱을 켤 때·홈에 들어올 때 겹침) */
+let meRun: Promise<void> | null = null;
+let meAt = 0;
+export function refreshMe(): Promise<void> {
+  if (IS_MOCK || !state.user) return Promise.resolve();
+  if (meRun) return meRun;
+  if (Date.now() - meAt < 2000) return Promise.resolve(); // 방금 받았으면 그대로
+  meRun = loadMe().finally(() => ((meRun = null), (meAt = Date.now())));
+  return meRun;
+}
+
+async function loadMe() {
   try {
     const me = await apiMe();
     // 내 정보만 새로 받는다. version 은 올리지 않는다 (올리면 홈·목록이 같은 요청을 한 번 더 보냄)
