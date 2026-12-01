@@ -11,7 +11,7 @@ export type Source = "portal" | "police" | "user";
 // user:   우리 서비스 사용자 제보
 
 /** 보관 상태 */
-export type Status = "보관중" | "현장에 있음" | "현장에 없음" | "주인 찾음" | "확인 중" | "숨김" | "삭제됨";
+export type Status = "보관중" | "현장에 있음" | "현장에 없음" | "주인 찾음" | "확인 중" | "숨김" | "삭제됨" | "경찰서로 이동";
 
 /** 목록 한 줄 (getPtLosfundInfoAccToClAreaPd 응답 + 출처) */
 export interface FoundItem {
@@ -38,6 +38,7 @@ export interface FoundItem {
 
 /** 상세 (getPtLosfundDetailInfo 응답) + 사용자 제보 이동 기록 */
 export interface FoundItemDetail extends FoundItem {
+  movedTo?: string; // 경찰서 물건으로 합쳐졌으면 그 물건 id
   fdHor?: string; // 습득시간
   fdPlace?: string; // 습득장소
   fndKeepOrgnSeNm?: string; // 보관기관 구분 (놀이동산, 관서보관 …)

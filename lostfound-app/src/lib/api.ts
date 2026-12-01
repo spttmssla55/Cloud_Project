@@ -187,7 +187,7 @@ const post = <T,>(path: string, b: unknown) => call<T>(path, { method: "POST", b
 const qs = (o: Record<string, string | number | undefined>) =>
   Object.entries(o).filter(([, v]) => v !== undefined && v !== "").map(([k, v]) => `${k}=${encodeURIComponent(String(v))}`).join("&");
 export const admin = {
-  claimAction: (id: string, action: "approve" | "reject" | "complete" | "reopen") => post<{ ok: boolean; logId: number }>("/admin/claims/action", { id, action }),
+  claimAction: (id: string, action: "approve" | "reject" | "complete" | "reopen" | "unlock") => post<{ ok: boolean; logId: number }>("/admin/claims/action", { id, action }),
   items: (o: { q?: string; status?: string; source?: string; page?: number }) => call<{ items: AdminItemRow[]; hasMore: boolean }>(`/admin/items?${qs(o)}`),
   itemAction: (id: string, action: "hide" | "unhide" | "delete" | "restore") => post<{ ok: boolean; logId: number }>("/admin/items/action", { id, action }),
   reports: (status = "접수") => call<{ reports: AdminReport[] }>(`/admin/reports?${qs({ status })}`),

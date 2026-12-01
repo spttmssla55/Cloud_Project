@@ -162,7 +162,7 @@ function ClaimsTab() {
     apiAdminClaims().then(setData).catch((e) => notify("불러오지 못했어요", (e as Error).message)).finally(() => setLoading(false));
   }, []);
   useEffect(load, [load]);
-  const act = (c: Claim, action: "approve" | "reject" | "complete" | "reopen", title: string) =>
+  const act = (c: Claim, action: "approve" | "reject" | "complete" | "reopen" | "unlock", title: string) =>
     ask(title, `${c.item.clrNm ?? ""} ${c.item.fdPrdtNm} · ${c.claimer.name}`, "확인", () => run(admin.claimAction(c.id, action), load));
   if (!data) return <ActivityIndicator style={{ marginTop: 40 }} color={C.brand} />;
   return (
@@ -185,7 +185,8 @@ function ClaimsTab() {
       <Text style={[st.h2, { marginTop: 12 }]}>최근 처리</Text>
       {data.done.length === 0 && <Empty text="처리한 요청이 없어요." />}
       {groupByItem(data.done).map((g) => (
-        <DoneGroup key={g[0].item.atcId} claims={g} onReopen={(c) => act(c, "reopen", "다시 진행 중으로 돌릴까요?")} />
+        <DoneGroup key={g[0].item.atcId} claims={g} onReopen={(c) => act(c, "reopen", "다시 진행 중으로 돌릴까요?")}
+                     onUnlock={(c) => act(c, "unlock", "이 사람이 바로 다시 답할 수 있게 풀어 줄까요?")} />
       ))}
     </Page>
   );
@@ -208,7 +209,7 @@ const doneText = (c: Claim) =>
     : "확인 안 됨";
 
 /** 최근 처리: 한 줄(물건 이름 · 몇 건 · 보기 · 다시 진행) → [보기]를 누르면 요청마다 자세히 */
-function DoneGroup({ claims, onReopen }: { claims: Claim[]; onReopen: (c: Claim) => void }) {
+function DoneGroup({ claims, onReopen, onUnlock }: { claims: Claim[]; onReopen: (c: Claim) => void; onUnlock: (c: Claim) => void }) {
   const [open, setOpen] = useState(false);
   const last = claims[0];
   const title = `${last.item.clrNm ?? ""} ${last.item.fdPrdtNm}`.trim();
@@ -231,6 +232,8 @@ function DoneGroup({ claims, onReopen }: { claims: Claim[]; onReopen: (c: Claim)
         </View>
         <Mini title={open ? "접기" : "보기"} onPress={() => setOpen(!open)} />
         {claims.length === 1 && <Mini title="다시 진행" onPress={() => onReopen(last)} />}
+        {/* 확인에 실패해서 막힌 사람 → 바로 다시 답할 수 있게 (10분 기다림·잠금 풀기) */}
+        {last.status === "못찾음" && <Mini title="다시 시도 허용" onPress={() => onUnlock(last)} />}
       </View>
       {open && (
         <View style={{ marginTop: 10, gap: 10 }}>

@@ -5,7 +5,7 @@
  *   + [제 물건이에요] → AI 본인 확인 (운영자 없이 자동)
  */
 import { accText, preciseLocation, TRUST_M } from "@/lib/location";
-import { useLocalSearchParams } from "expo-router";
+import { router, useLocalSearchParams } from "expo-router";
 import { useEffect, useMemo, useState } from "react";
 import { ActivityIndicator, Linking, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import LeafletMap from "@/components/LeafletMap";
@@ -30,7 +30,15 @@ export default function ItemScreen() {
 
   const load = () =>
     getItem(String(id), String(sn ?? "1"))
-      .then(setItem)
+      .then((it) => {
+        // 주운 분이 경찰서에 맡겨서 경찰서 물건으로 합쳐진 경우 → 그 물건 화면으로 (알림 링크가 안 깨지게)
+        if (it?.movedTo) {
+          notify("경찰서에 맡겨진 물건이에요", "같은 물건이 경찰서에 등록돼서, 경찰서 물건 화면으로 옮겨 드릴게요.");
+          router.replace({ pathname: "/item/[id]", params: { id: it.movedTo, sn: "1" } });
+          return;
+        }
+        setItem(it);
+      })
       .catch(() => setItem(null));
   // 로그인 정보가 늦게 복원돼도(링크로 바로 들어온 경우) 다시 불러서 '올린 사람/주인' 화면이 맞게 보이도록
   const userId = useApp((s) => s.user?.id);

@@ -43,4 +43,5 @@ export const STATUS_COLOR: Record<Status, { bg: string; fg: string }> = {
   "확인 중": { bg: C.brandSoft, fg: C.brandDark }, // 주인 확인 → 주운 분 확인 → 전달까지
   숨김: { bg: C.dangerSoft, fg: C.danger }, // 운영자가 숨김
   삭제됨: { bg: C.dangerSoft, fg: C.danger },
+  "경찰서로 이동": { bg: C.okSoft, fg: C.ok }, // 주운 분이 경찰서에 맡겨서 경찰서 물건으로 합쳐짐
 };
