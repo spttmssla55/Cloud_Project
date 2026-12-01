@@ -47,6 +47,7 @@ export default function HomeScreen() {
   const search = (text?: string) => {
     const k = (text ?? kw).trim();
     router.push({ pathname: "/items", params: { keyword: k, t: String(Date.now()) } });
+    setKw(""); // 홈으로 돌아왔을 때 지난 검색어가 남아 있지 않게 (검색어는 습득물 탭에 그대로 보임)
   };
 
   const header = (

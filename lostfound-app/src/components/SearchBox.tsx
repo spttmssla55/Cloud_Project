@@ -84,6 +84,7 @@ export function SearchBox(props: {
           onFocus={() => {
             if (blurTimer.current) clearTimeout(blurTimer.current);
             setFocus(true);
+            setPicked(""); // 검색한 뒤 다시 돌아와 검색창을 누르면 연관 검색어를 다시 보여 줌
           }}
           // 목록을 누르는 사이에 창이 먼저 닫히지 않게 조금 늦게 닫음
           onBlur={() => (blurTimer.current = setTimeout(() => setFocus(false), 200))}
