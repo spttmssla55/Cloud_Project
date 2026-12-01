@@ -92,7 +92,7 @@ export default function HomeScreen() {
       )}
 
       {/* 큰 숫자 하나 */}
-      <Pressable onPress={() => router.push({ pathname: "/items", params: { days: "1" } })} accessibilityRole="button" style={st.big}>
+      <Pressable onPress={() => router.push({ pathname: "/items", params: { new: "1", t: String(Date.now()) } })} accessibilityRole="button" style={st.big}>
         <Text style={st.bigNum}>
           {fmt(stats?.today)}
           <Text style={st.bigUnit}> 개</Text>

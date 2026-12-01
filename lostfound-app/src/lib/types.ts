@@ -130,6 +130,7 @@ export interface ListQuery {
   color?: string; // 색 여러 개면 쉼표로 (검정,흰색)
   colorless?: 1; // 색을 고를 때 '색이 안 적힌 물건'도 같이 (색이 맞는 물건이 먼저)
   soon?: 1; // 보관 기한이 30일 안으로 남은 것만
+  new?: 1; // 오늘 새로 들어온 것만
   near?: string; // 장소 근처에서 주운 것만 "위도,경도" (연관 검색어의 '근처 전체 보기')
   sort?: "new" | "deadline"; // 최신순 / 보관 기한 임박순
   page?: number; // 1부터. 아래로 스크롤하면 2, 3 …

@@ -67,7 +67,7 @@ const PAGE = 30;
 
 export default function ItemsScreen() {
   // 홈 '오늘 새로 들어온 물건' → days, 홈 검색·챗봇 '비슷한 물건 전체 보기' → category·from·keyword (t 는 같은 조건으로 또 와도 다시 적용하려고)
-  const params = useLocalSearchParams<{ days?: string; category?: string; from?: string; keyword?: string; soon?: string; near?: string; nearName?: string; t?: string }>();
+  const params = useLocalSearchParams<{ days?: string; category?: string; from?: string; keyword?: string; soon?: string; new?: string; near?: string; nearName?: string; t?: string }>();
   const version = useApp((s) => s.version);
   const { width } = useWindowDimensions();
   const [items, setItems] = useState<FoundItem[] | null>(null);
@@ -82,6 +82,7 @@ export default function ItemsScreen() {
   const [view, setView] = useState<"grid" | "list">("grid");
   const [keyword, setKeyword] = useState("");
   const [applied, setApplied] = useState("");
+  const [fresh, setFresh] = useState(false); // 홈 '오늘 새로 들어온' → 오늘 DB 에 들어온 것만
   const [near, setNear] = useState<{ at: string; name: string } | null>(null); // 연관 검색어 '신구대학교 근처 전체 보기'
 
   const reqId = useRef(0); // 조건을 빨리 바꿨을 때 늦게 온 옛 응답은 버린다
@@ -94,6 +95,7 @@ export default function ItemsScreen() {
     setCategory(params.category || undefined);
     setKeyword(params.keyword ?? "");
     setApplied(params.keyword ?? "");
+    setFresh(params.new === "1");
     setNear(params.near ? { at: params.near, name: params.nearName || "고른 장소" } : null);
     setF({ ...EMPTY, range: params.from ? { from: params.from, to: localYmd() } : undefined, soon: params.soon === "1", sort: params.soon === "1" ? "deadline" : "new" });
   }, [params.t]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -111,6 +113,7 @@ export default function ItemsScreen() {
     soon: f.soon ? 1 : undefined,
     sort: f.sort === "deadline" ? "deadline" : undefined,
     near: near?.at,
+    new: fresh ? 1 : undefined,
     page: pg,
     size: PAGE,
   });
@@ -129,7 +132,7 @@ export default function ItemsScreen() {
           setCounts(r.counts ?? {});
         })
         .catch(() => id === reqId.current && (setItems([]), setHasMore(false)));
-    }, [f, applied, category, near, version]), // eslint-disable-line react-hooks/exhaustive-deps
+    }, [f, applied, category, near, fresh, version]), // eslint-disable-line react-hooks/exhaustive-deps
   );
 
   const loadMore = () => {
@@ -161,9 +164,10 @@ export default function ItemsScreen() {
   for (const c of f.colors) active.push({ key: `c-${c}`, label: c, off: () => setF({ ...f, colors: f.colors.filter((x) => x !== c) }) });
   if (f.photo) active.push({ key: "photo", label: "사진 있는 것", off: () => setF({ ...f, photo: false }) });
   if (f.soon) active.push({ key: "soon", label: "기한 임박", off: () => setF({ ...f, soon: false }) });
+  if (fresh) active.push({ key: "new", label: "오늘 새로 들어온 것", off: () => setFresh(false) });
   if (near) active.push({ key: "near", label: `${near.name} 근처`, off: () => setNear(null) });
   if (applied) active.push({ key: "kw", label: `“${applied}”`, off: () => (setKeyword(""), setApplied("")) });
-  const filterCount = active.filter((a) => a.key !== "kw" && a.key !== "near").length;
+  const filterCount = active.filter((a) => a.key !== "kw" && a.key !== "near" && a.key !== "new").length;
 
   // 격자: 화면 너비에 맞춰 2줄 (넓은 화면은 3~4줄)
   const cols = width >= 900 ? 4 : width >= 640 ? 3 : 2;
@@ -209,7 +213,7 @@ export default function ItemsScreen() {
               <Text style={st.activeX}>✕</Text>
             </Pressable>
           ))}
-          <Pressable onPress={() => (setF(EMPTY), setKeyword(""), setApplied(""), setNear(null))} hitSlop={8} accessibilityRole="button">
+          <Pressable onPress={() => (setF(EMPTY), setKeyword(""), setApplied(""), setNear(null), setFresh(false))} hitSlop={8} accessibilityRole="button">
             <Text style={st.reset}>모두 지우기</Text>
           </Pressable>
         </View>
@@ -279,7 +283,7 @@ export default function ItemsScreen() {
             <View style={st.emptyBox}>
               <Text style={st.emptyTitle}>조건에 맞는 습득물이 없어요.</Text>
               <Text style={st.emptySub}>필터를 줄여 보거나, AI봇에게 잃어버린 물건을 알려 주세요. 비슷한 물건이 들어오면 알려 드려요.</Text>
-              {active.length > 0 && <Button title="필터 모두 지우기" kind="line" style={{ marginTop: 12 }} onPress={() => (setF(EMPTY), setKeyword(""), setApplied(""), setNear(null))} />}
+              {active.length > 0 && <Button title="필터 모두 지우기" kind="line" style={{ marginTop: 12 }} onPress={() => (setF(EMPTY), setKeyword(""), setApplied(""), setNear(null), setFresh(false))} />}
             </View>
           )
         }
