@@ -18,7 +18,7 @@
 import { MOCK_ITEMS } from "./mock-data";
 import { mockChat } from "./mock-chat";
 import { hasPhoto, localYmd } from "./format";
-import type { AdminItemRow, AdminLog, AdminReport, AdminUser, AdminStats, ChatReply, ChatRequest, Claim, ClaimResult, FoundItem, FoundItemDetail, Insights, ListPage, ListQuery, MapPlace, MyData, SignupForm, Stats, User } from "./types";
+import type { AdminItemRow, AdminLog, AdminReport, AdminUser, AdminPopup, AdminStats, ChatReply, ChatRequest, Claim, ClaimResult, FoundItem, FoundItemDetail, Insights, ListPage, ListQuery, MapPlace, MyData, SignupForm, Stats, SuggestResult, User } from "./types";
 
 const API = (process.env.EXPO_PUBLIC_API_URL || "").replace(/\/$/, "");
 export const IS_MOCK = !API;
@@ -99,6 +99,18 @@ export async function listItems(q: ListQuery = {}): Promise<ListPage> {
     .map(([k, v]) => `${k}=${encodeURIComponent(String(v))}`)
     .join("&");
   return cachedGet<ListPage>(`/items?${params}`);
+}
+
+/** 검색창 연관 검색어 (글자를 칠 때마다, 잠깐 멈추면 부름). 같은 글자는 1분 동안 다시 안 물어봄 */
+export async function suggestItems(text: string): Promise<SuggestResult> {
+  const t = text.trim().slice(0, 20);
+  if (!t) return { items: [] };
+  if (IS_MOCK) {
+    const n = new Map<string, number>();
+    for (const it of MOCK_ITEMS) if (it.fdPrdtNm.includes(t)) n.set(it.fdPrdtNm, (n.get(it.fdPrdtNm) ?? 0) + 1);
+    return { items: [...n].sort((a, b) => b[1] - a[1]).slice(0, 6).map(([text, c]) => ({ text, kind: "물건" as const, n: c })) };
+  }
+  return cachedGet<SuggestResult>(`/items?suggest=${encodeURIComponent(t)}`).then((r) => ({ items: r.items ?? [], place: r.place }));
 }
 
 /** 홈 화면 숫자: 보관 중인 습득물 수, 오늘 들어온 수 */
@@ -185,6 +197,9 @@ export const admin = {
   log: (page = 1) => call<{ log: AdminLog[]; hasMore: boolean }>(`/admin/log?${qs({ page })}`),
   undo: (id: number) => post<{ ok: boolean; logId: number }>("/admin/log/undo", { id }),
   sync: () => post<{ ok: boolean; message: string }>("/admin/sync", {}),
+  popup: () => call<{ popup: AdminPopup }>("/admin/popup"),
+  savePopup: (b: { active: boolean; title: string; body: string; linkLabel: string; linkPath: string; startsAt: string; endsAt: string }) =>
+    post<{ ok: boolean; logId: number; popup: AdminPopup; message: string }>("/admin/popup", b),
 };
 /** 운영자 페이지 */
 export const apiAdminClaims = () => call<{ waiting: Claim[]; done: Claim[] }>("/admin/claims");

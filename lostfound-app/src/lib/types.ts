@@ -130,6 +130,7 @@ export interface ListQuery {
   color?: string; // 색 여러 개면 쉼표로 (검정,흰색)
   colorless?: 1; // 색을 고를 때 '색이 안 적힌 물건'도 같이 (색이 맞는 물건이 먼저)
   soon?: 1; // 보관 기한이 30일 안으로 남은 것만
+  near?: string; // 장소 근처에서 주운 것만 "위도,경도" (연관 검색어의 '근처 전체 보기')
   sort?: "new" | "deadline"; // 최신순 / 보관 기한 임박순
   page?: number; // 1부터. 아래로 스크롤하면 2, 3 …
   size?: number; // 한 번에 몇 건 (기본 30, 최대 50)
@@ -347,6 +348,43 @@ export interface Notice {
 export interface Stats {
   total: number; // 지금 보관 중인 습득물 수
   today: number; // 오늘 새로 들어온 습득물 수
+  popup?: SitePopup; // 운영자가 켠 홈 안내 팝업 (꺼져 있으면 없음)
+}
+
+/** 홈 안내 팝업 (운영자 페이지 '팝업' 탭에서 켜고 끔) */
+export interface SitePopup {
+  title: string;
+  body: string;
+  linkLabel: string;
+  linkPath: string; // 앱 안 주소 (예: /items?soon=1)
+  version: number; // 내용이 바뀌면 +1 → '오늘 하루 보지 않기' 한 사람에게도 새로 뜸
+}
+export interface AdminPopup extends SitePopup {
+  active: boolean;
+  startsAt: string | null;
+  endsAt: string | null;
+  updatedAt: string | null;
+}
+
+/** 검색창 연관 검색어 */
+export interface Suggestion {
+  text: string;
+  kind: "물건" | "종류" | "장소";
+  n: number | null;
+}
+/** 친 말이 학교·역 같은 장소면 (예: 신구대 → 신구대학교) 그 근처에서 주운 물건 */
+export interface SuggestPlace {
+  name: string;
+  lat: number;
+  lng: number;
+  addr: string;
+  radius: number; // m
+  n: number; // 근처에서 주운 물건 수
+  items: FoundItem[]; // 최근 4개
+}
+export interface SuggestResult {
+  items: Suggestion[];
+  place?: SuggestPlace;
 }
 
 export interface ChatReply {

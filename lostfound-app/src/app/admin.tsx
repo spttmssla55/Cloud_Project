@@ -13,15 +13,16 @@ import { timeText } from "@/lib/format";
 import { useApp } from "@/lib/store";
 import { C, F } from "@/lib/theme";
 import { centered } from "@/lib/layout";
-import type { AdminItemRow, AdminLog, AdminReport, AdminStats, AdminUser, Claim } from "@/lib/types";
+import type { AdminItemRow, AdminLog, AdminPopup, AdminReport, AdminStats, AdminUser, Claim } from "@/lib/types";
 
-type Tab = "home" | "claims" | "items" | "reports" | "users" | "log";
+type Tab = "home" | "claims" | "items" | "reports" | "users" | "popup" | "log";
 const TABS: [Tab, string][] = [
   ["home", "대시보드"],
   ["claims", "확인 요청"],
   ["items", "물건"],
   ["reports", "신고"],
   ["users", "회원"],
+  ["popup", "팝업"],
   ["log", "작업 기록"],
 ];
 
@@ -66,6 +67,7 @@ export default function AdminScreen() {
       {tab === "items" && <ItemsTab />}
       {tab === "reports" && <ReportsTab />}
       {tab === "users" && <UsersTab />}
+      {tab === "popup" && <PopupTab />}
       {tab === "log" && <LogTab />}
     </View>
   );
@@ -449,6 +451,104 @@ function UsersTab() {
 }
 
 /* ───── 작업 기록 (되돌리기 / 다시 하기) ───── */
+/* ───── 홈 안내 팝업 ───── */
+const PRESETS: { label: string; path: string }[] = [
+  { label: "기한 임박 물건", path: "/items?soon=1" },
+  { label: "습득물 전체", path: "/items" },
+  { label: "AI봇 (분실 등록)", path: "/chat?start=lost" },
+  { label: "지도", path: "/map" },
+  { label: "분실 통계", path: "/stats" },
+];
+const ymd = (iso: string | null) => (iso ? new Date(iso).toLocaleDateString("sv-SE", { timeZone: "Asia/Seoul" }) : "");
+function PopupTab() {
+  const [p, setP] = useState<AdminPopup | null>(null);
+  const [f, setF] = useState({ active: false, title: "", body: "", linkLabel: "", linkPath: "", startsAt: "", endsAt: "" });
+  const [busy, setBusy] = useState(false);
+  const load = useCallback(() => {
+    admin
+      .popup()
+      .then(({ popup }) => {
+        setP(popup);
+        setF({ active: popup.active, title: popup.title, body: popup.body, linkLabel: popup.linkLabel, linkPath: popup.linkPath, startsAt: ymd(popup.startsAt), endsAt: ymd(popup.endsAt) });
+      })
+      .catch((e) => notify("불러오지 못했어요", (e as Error).message));
+  }, []);
+  useEffect(load, [load]);
+  const saveIt = (active: boolean) => {
+    setBusy(true);
+    admin
+      .savePopup({ ...f, active })
+      .then((r) => {
+        notify(r.message, "작업 기록 탭에서 되돌릴 수 있어요.");
+        load();
+      })
+      .catch((e) => notify("저장하지 못했어요", (e as Error).message))
+      .finally(() => setBusy(false));
+  };
+  if (!p) return <ActivityIndicator style={{ marginTop: 40 }} color={C.brand} />;
+  const field = (label: string, key: keyof typeof f, ph: string, multi = false) => (
+    <View style={{ gap: 6 }}>
+      <Text style={st.fLabel}>{label}</Text>
+      <TextInput
+        value={String(f[key])}
+        onChangeText={(v) => setF({ ...f, [key]: v })}
+        placeholder={ph}
+        placeholderTextColor={C.faint}
+        multiline={multi}
+        style={[st.fInput, multi && { height: 110, paddingTop: 10, textAlignVertical: "top" }]}
+      />
+    </View>
+  );
+  return (
+    <Page loading={false} reload={load}>
+      <View style={[st.card, { flexDirection: "row", alignItems: "center", gap: 10 }]}>
+        <View style={[st.dot, { backgroundColor: p.active ? "#2B8A3E" : C.faint }]} />
+        <View style={{ flex: 1 }}>
+          <Text style={st.h2}>{p.active ? "홈에 팝업이 켜져 있어요" : "팝업이 꺼져 있어요"}</Text>
+          <Text style={st.muted}>
+            홈에 들어온 사람에게 하루 한 번 뜸 · [오늘 하루 보지 않기] 가능 · 내용을 바꾸면 다시 뜸
+            {p.active && (p.startsAt || p.endsAt) ? `\n기간: ${ymd(p.startsAt) || "지금"} ~ ${ymd(p.endsAt) || "끌 때까지"}` : ""}
+          </Text>
+        </View>
+      </View>
+      <View style={[st.card, { gap: 12 }]}>
+        {field("제목 (60자까지)", "title", "예: 보관 기한이 곧 끝나는 물건이 있어요")}
+        {field("내용 (400자까지)", "body", "줄바꿈 가능", true)}
+        {field("버튼 글자 (비우면 버튼 없음)", "linkLabel", "예: 기한 임박 물건 보기")}
+        {field("버튼을 누르면 갈 화면", "linkPath", "/items?soon=1")}
+        <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
+          {PRESETS.map((x) => (
+            <Chip key={x.path} label={x.label} on={f.linkPath === x.path} onPress={() => setF({ ...f, linkPath: x.path })} />
+          ))}
+        </View>
+        <View style={{ flexDirection: "row", gap: 10 }}>
+          <View style={{ flex: 1 }}>{field("시작 날 (비우면 바로)", "startsAt", "2026-12-01")}</View>
+          <View style={{ flex: 1 }}>{field("끝나는 날 (비우면 끌 때까지)", "endsAt", "2026-12-31")}</View>
+        </View>
+      </View>
+      {/* 미리 보기 */}
+      <Text style={st.h2}>미리 보기</Text>
+      <View style={[st.card, { padding: 20, gap: 8, maxWidth: 380 }]}>
+        <Text style={{ fontSize: F.xl, fontWeight: "900", color: C.ink }}>{f.title || "제목"}</Text>
+        {!!f.body && <Text style={{ fontSize: F.md, color: C.ink2, lineHeight: 23 }}>{f.body}</Text>}
+        {!!f.linkLabel && !!f.linkPath && (
+          <View style={{ marginTop: 6, backgroundColor: C.deep, borderRadius: 12, paddingVertical: 12, alignItems: "center" }}>
+            <Text style={{ color: "#fff", fontWeight: "900" }}>{f.linkLabel}</Text>
+          </View>
+        )}
+      </View>
+      <View style={{ flexDirection: "row", gap: 10 }}>
+        <Button title={p.active ? "저장 (켜진 채로)" : "저장하고 켜기"} onPress={() => saveIt(true)} disabled={busy} style={{ flex: 1 }} />
+        {p.active ? (
+          <Button title="끄기" kind="line" onPress={() => ask("팝업을 끌까요?", "홈에서 1분 안에 사라져요.", "끄기", () => saveIt(false))} disabled={busy} style={{ flex: 1 }} />
+        ) : (
+          <Button title="켜지 않고 저장" kind="line" onPress={() => saveIt(false)} disabled={busy} style={{ flex: 1 }} />
+        )}
+      </View>
+    </Page>
+  );
+}
+
 function LogTab() {
   const [rows, setRows] = useState<AdminLog[]>([]);
   const [loading, setLoading] = useState(false);
@@ -494,6 +594,9 @@ const st = StyleSheet.create({
   subNo: { fontSize: F.xs, fontWeight: "900", color: C.deep },
   center: { flex: 1, alignItems: "center", justifyContent: "center", backgroundColor: C.bg },
   muted: { color: C.sub, fontSize: F.sm },
+  fLabel: { fontSize: F.sm, fontWeight: "800", color: C.ink2 },
+  fInput: { height: 46, paddingHorizontal: 12, borderRadius: 12, borderWidth: 1, borderColor: C.line, backgroundColor: C.card, fontSize: F.md, color: C.ink },
+  dot: { width: 12, height: 12, borderRadius: 6 },
   tabBar: { flexGrow: 0, backgroundColor: C.card, borderBottomWidth: 1, borderBottomColor: C.line },
   tabs: { paddingHorizontal: 8 },
   tab: { flexDirection: "row", alignItems: "center", gap: 6, paddingHorizontal: 12, paddingVertical: 14, borderBottomWidth: 2, borderBottomColor: "transparent" },

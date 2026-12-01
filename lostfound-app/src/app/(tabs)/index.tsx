@@ -5,9 +5,11 @@
  */
 import { router, useFocusEffect } from "expo-router";
 import { useCallback, useState } from "react";
-import { Pressable, ScrollView, StyleSheet, Text, TextInput, useWindowDimensions, View } from "react-native";
+import { Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Logo } from "@/components/Logo";
+import { HomePopup } from "@/components/HomePopup";
+import { SearchBox } from "@/components/SearchBox";
 import { Icon, type IconName } from "@/components/Icon";
 import { ItemCard, ProductCard } from "@/components/ui";
 import { getStats, IS_MOCK, listItems } from "@/lib/api";
@@ -42,8 +44,8 @@ export default function HomeScreen() {
     }, [version, wide]),
   );
 
-  const search = () => {
-    const k = kw.trim();
+  const search = (text?: string) => {
+    const k = (text ?? kw).trim();
     router.push({ pathname: "/items", params: { keyword: k, t: String(Date.now()) } });
   };
 
@@ -78,24 +80,7 @@ export default function HomeScreen() {
   const leftCol = (
     <>
       {/* 검색 */}
-      <View style={st.search}>
-        <Icon name="search" size={20} color={C.sub} />
-        <TextInput
-          value={kw}
-          onChangeText={setKw}
-          onSubmitEditing={search}
-          returnKeyType="search"
-          placeholder="물건 이름, 장소로 찾기"
-          placeholderTextColor={C.faint}
-          style={st.searchInput}
-          accessibilityLabel="습득물 검색"
-        />
-        {!!kw.trim() && (
-          <Pressable onPress={search} hitSlop={8} accessibilityRole="button" style={st.searchGo}>
-            <Text style={st.searchGoText}>찾기</Text>
-          </Pressable>
-        )}
-      </View>
+      <SearchBox value={kw} onChangeText={setKw} onSubmit={search} placeholder="물건 이름, 장소로 찾기" style={st.search} showGo />
 
       {/* 새 알림 */}
       {unread > 0 && (
@@ -201,6 +186,8 @@ export default function HomeScreen() {
           {rightCol}
         </>
       )}
+      {/* 운영자가 켠 안내 팝업 (꺼져 있으면 아무것도 안 그림) */}
+      {stats?.popup && <HomePopup popup={stats.popup} />}
     </ScrollView>
   );
 }
