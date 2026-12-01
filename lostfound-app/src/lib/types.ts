@@ -104,7 +104,7 @@ export interface ClaimResult {
   result: "approved" | "rejected" | "question" | "pending" | "onsite";
   claimId?: string;
   waiting?: boolean; // 주운 분 확인을 기다리는 중
-  code?: string; // 인계 코드 (바로 공개될 때)
+  code?: string; // (없앰) 예전 인계 코드
   message: string;
   question?: string;
   ticket?: string;
@@ -270,9 +270,9 @@ export interface MyClaimRow {
 export interface ItemClaimState {
   id: string;
   status: "대기" | "찾음" | "못찾음";
-  released: boolean; // 위치·인계 코드 공개됐나
+  released: boolean; // 위치 공개됐나
   finderOk: boolean | null;
-  code: string | null; // 인계 코드 4자리 (공개됐을 때만)
+  code: string | null; // (없앰) 예전 인계 코드 — 늘 null
   waitHours: number;
 }
 

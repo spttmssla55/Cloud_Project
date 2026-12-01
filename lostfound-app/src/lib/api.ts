@@ -175,8 +175,8 @@ export const apiPushSubscribe = (subscription: unknown) =>
   call<{ ok: boolean }>("/me/push-subscription", { method: "POST", body: JSON.stringify({ subscription }) });
 export const apiPushTest = () => call<{ sent: number }>("/me/push-test", { method: "POST", body: "{}" });
 export const apiAdminStats = () => call<AdminStats>("/admin/stats");
-/** 확인 요청 뒤 단계: 주운 사람 확인(finder) · 인계 코드(handover) · 받았어요(received) · 취소(cancel) */
-export const apiClaimAction = (b: { claimId: string; action: "finder" | "handover" | "received" | "cancel"; ok?: boolean; code?: string }) =>
+/** 확인 요청 뒤 단계: 주운 사람 확인(finder) · 전달 완료(handover) · 찾았어요(received) · 취소(cancel) */
+export const apiClaimAction = (b: { claimId: string; action: "finder" | "handover" | "received" | "cancel"; ok?: boolean }) =>
   call<{ ok: boolean; message: string }>("/items/claim", { method: "POST", body: JSON.stringify(b) });
 /** 신고 */
 export type ReportReason = "fake" | "taken" | "wrong_place" | "other";

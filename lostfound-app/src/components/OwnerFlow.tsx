@@ -4,11 +4,11 @@
  *   주인이라는 사람 (ClaimBox)
  *     [🙋 제 물건이에요] → 주운 분이 적은 특징으로 AI 가 만든 질문에 답하기 → AI 가 비교
  *     → 통과: 주운 분 확인 기다리기 (24시간 안에 답이 없으면 자동 공개)
- *     → 공개: 정확한 위치 · 지도 · 인계 코드 4자리 → 받을 때 코드 보여 주기 → [받았어요]
+ *     → 공개: 정확한 위치 · 지도 → 받으면 [찾았어요] (끝내는 건 주인만 — 주운 분은 그 자리에 두고 갔을 수 있음)
  *     이어폰류는 질문 없이 '현장에서 내 휴대폰과 연결'로 확인
  *
  *   올린 사람 (FinderBox)
- *     들어온 요청의 답을 보고 [맞아요] / [아니에요] → 건넬 때 주인의 코드 입력 → [전달 완료]
+ *     AI 가 주인을 확인하면 알림만 받음 (할 일 없음). 예전 방식 요청만 [맞아요] / [아니에요]
  *
  *   누구나 (ReportBox): 🚩 신고하기 — 가짜 글 · 다른 사람이 가져감 · 위치가 틀림 · 기타
  */
@@ -69,18 +69,14 @@ export function ClaimBox({ item, reload }: { item: FoundItemDetail; reload: () =
     if (mine.status === "찾음") return <Box tone="ok" title="받은 물건이에요" text="다시 찾아서 다행이에요! 기록은 마이페이지 > 확인 요청에 남아 있어요." />;
     if (!mine.released)
       return (
-        <Box tone="wait" step={2} title="주운 분의 확인을 기다리고 있어요" text={`질문은 통과했어요. 안전을 위해 주운 분이 답을 한 번 더 확인해요.\n늦어도 ${mine.waitHours}시간 뒤에는 위치와 인계 코드가 공개돼요. 알림으로 알려 드릴게요.`}>
+        <Box tone="wait" step={2} title="주운 분의 확인을 기다리고 있어요" text={`질문은 통과했어요. 안전을 위해 주운 분이 답을 한 번 더 확인해요.\n늦어도 ${mine.waitHours}시간 뒤에는 위치가 공개돼요. 알림으로 알려 드릴게요.`}>
           <Button title="요청 취소" kind="line" onPress={() => act("cancel", "요청을 취소할까요?", "물건은 다시 목록에 보여요.", "취소하기")} />
         </Box>
       );
     return (
-      <Box tone="ok" step={3} title="주인으로 확인됐어요" text="위에 정확한 위치와 지도가 열렸어요. 물건을 받을 때 아래 인계 코드를 보여 주세요.">
-        <View style={s.code}>
-          <Text style={s.codeLabel}>인계 코드</Text>
-          <Text style={s.codeText}>{mine.code}</Text>
-        </View>
+      <Box tone="ok" step={3} title="주인으로 확인됐어요" text="위에 정확한 위치와 지도가 열렸어요. 물건을 찾으면 아래 [찾았어요]를 눌러 주세요.">
         {onsite && <Text style={s.small}>이어폰은 현장에서 블루투스를 켜고 케이스를 열어 내 휴대폰에 연결되는지 확인하고 받으세요.</Text>}
-        <Button title="물건을 받았어요" onPress={() => act("received", "물건을 받으셨나요?", "'주인 찾음'으로 기록하고 주운 분에게 알려요.", "받았어요")} />
+        <Button title="찾았어요" onPress={() => act("received", "물건을 찾으셨나요?", "목록에서 사라지고, 주운 분에게 감사 메일이 가요.", "찾았어요")} />
         <Button title="요청 취소" kind="line" onPress={() => act("cancel", "요청을 취소할까요?", "물건은 다시 목록에 보여요.", "취소하기")} />
       </Box>
     );
@@ -116,7 +112,7 @@ export function ClaimBox({ item, reload }: { item: FoundItemDetail; reload: () =
           {onsite ? (
             <>
               <Text style={s.title}>이어폰은 현장에서 확인해요</Text>
-              <Text style={s.text}>생김새가 다 비슷해서 질문 대신, 물건이 있는 곳에서 내 휴대폰과 연결해 확인해요. 요청하면 주운 분이 확인한 뒤 위치와 인계 코드가 열려요.</Text>
+              <Text style={s.text}>생김새가 다 비슷해서 질문 대신, 물건이 있는 곳에서 내 휴대폰과 연결해 확인해요. 요청하면 바로 위치가 열려요. 가서 연결되는지 확인하고 받으세요.</Text>
             </>
           ) : res?.result === "question" ? (
             <>
@@ -144,10 +140,9 @@ export function ClaimBox({ item, reload }: { item: FoundItemDetail; reload: () =
 
 /* ───── 올린 사람 ───── */
 export function FinderBox({ item, reload }: { item: FoundItemDetail; reload: () => void }) {
-  const [codes, setCodes] = useState<Record<string, string>>({});
   if (!item.isReporter || !item.pendingClaims?.length) return null;
   const decide = (id: string, ok: boolean) =>
-    ask(ok ? "주인이 맞나요?" : "주인이 아닌가요?", ok ? "주인에게 정확한 위치와 인계 코드가 열려요." : "요청을 거절하고 물건을 다시 목록에 보여요.", ok ? "맞아요" : "아니에요", () =>
+    ask(ok ? "주인이 맞나요?" : "주인이 아닌가요?", ok ? "주인에게 정확한 위치가 열려요." : "요청을 거절하고 물건을 다시 목록에 보여요.", ok ? "맞아요" : "아니에요", () =>
       apiClaimAction({ claimId: id, action: "finder", ok })
         .then((r) => {
           notify(r.message.replace(/\*\*/g, ""));
@@ -155,13 +150,6 @@ export function FinderBox({ item, reload }: { item: FoundItemDetail; reload: () 
         })
         .catch(fail("처리하지 못했어요")),
     );
-  const handover = (id: string) =>
-    apiClaimAction({ claimId: id, action: "handover", code: codes[id] ?? "" })
-      .then((r) => {
-        notify(r.message);
-        reload();
-      })
-      .catch(fail("전달 완료를 못 했어요"));
   return (
     <View style={{ gap: 10, marginTop: 18 }}>
       <Text style={s.h2}>들어온 주인 확인 요청</Text>
@@ -186,7 +174,7 @@ export function FinderBox({ item, reload }: { item: FoundItemDetail; reload: () 
             </>
           )}
           {/* 예전 요청(AI 판단 전 방식)만 주운 사람이 직접 판단. AI 가 판단한 요청은 자동 */}
-          {c.finderOk === null && c.by !== "ai" ? (
+          {c.finderOk === null && c.by !== "ai" && c.by !== "onsite" ? (
             <View style={{ flexDirection: "row", gap: 8 }}>
               <Button title="맞아요" style={{ flex: 1 }} onPress={() => decide(c.id, true)} />
               <Button title="아니에요" kind="line" style={{ flex: 1 }} onPress={() => decide(c.id, false)} />
@@ -194,18 +182,8 @@ export function FinderBox({ item, reload }: { item: FoundItemDetail; reload: () 
           ) : (
             <>
               {c.by === "ai" && <Text style={s.small}>AI가 주인으로 확인해서 주인에게 위치가 공개됐어요.</Text>}
-              <Text style={s.text}>건넬 때 주인이 보여 주는 인계 코드 4자리를 입력해 주세요.</Text>
-              <View style={{ flexDirection: "row", gap: 8 }}>
-                <TextInput
-                  value={codes[c.id] ?? ""}
-                  onChangeText={(v) => setCodes({ ...codes, [c.id]: v.replace(/\D/g, "").slice(0, 4) })}
-                  placeholder="0000"
-                  keyboardType="number-pad"
-                  placeholderTextColor={C.faint}
-                  style={[s.input, { flex: 1, minHeight: 48, fontSize: 20, letterSpacing: 6, textAlign: "center" }]}
-                />
-                <Button title="전달 완료" disabled={(codes[c.id] ?? "").length !== 4} onPress={() => handover(c.id)} />
-              </View>
+              {/* 주운 분은 할 일 없음: 그 자리에 두고 갔을 수도 있어서 '전달 완료'는 주인만 ([찾았어요]) */}
+              <Text style={s.text}>주인이 찾아가서 [찾았어요]를 누르면 끝나요. 물건을 그 자리에 두셨다면 그대로 두셔도 돼요.</Text>
             </>
           )}
         </View>
@@ -328,9 +306,6 @@ const s = StyleSheet.create({
   question: { fontSize: F.lg, fontWeight: "700", color: C.ink, lineHeight: 26 },
   answer: { fontSize: F.md, color: C.ink, fontWeight: "600" },
   input: { minHeight: 80, padding: 12, borderRadius: 12, borderWidth: 1, borderColor: C.line, backgroundColor: C.bg, fontSize: F.md, color: C.ink, textAlignVertical: "top" },
-  code: { alignItems: "center", paddingVertical: 14, borderRadius: 14, backgroundColor: C.card, borderWidth: 1.5, borderColor: C.deep, borderStyle: "dashed" },
-  codeLabel: { fontSize: F.xs, color: C.sub, fontWeight: "700" },
-  codeText: { fontSize: 40, fontWeight: "900", letterSpacing: 12, color: C.ink },
   report: { fontSize: F.sm, color: C.sub, textDecorationLine: "underline", textAlign: "center" },
   radio: { flexDirection: "row", alignItems: "center", gap: 10, paddingVertical: 4 },
   dot: { width: 18, height: 18, borderRadius: 9, borderWidth: 2, borderColor: C.line },
