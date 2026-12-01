@@ -192,6 +192,7 @@ export function FinderBox({ item, reload }: { item: FoundItemDetail; reload: () 
             </View>
           ) : (
             <>
+              {c.by === "ai" && <Text style={s.small}>AI가 주인으로 확인해서 주인에게 위치가 공개됐어요.</Text>}
               <Text style={s.text}>건넬 때 주인이 보여 주는 인계 코드 4자리를 입력해 주세요.</Text>
               <View style={{ flexDirection: "row", gap: 8 }}>
                 <TextInput
@@ -204,6 +205,10 @@ export function FinderBox({ item, reload }: { item: FoundItemDetail; reload: () 
                 />
                 <Button title="전달 완료" disabled={(codes[c.id] ?? "").length !== 4} onPress={() => handover(c.id)} />
               </View>
+              {/* AI 가 통과시켰어도 주운 사람이 보기에 이상하면 되돌릴 수 있게 */}
+              <Pressable onPress={() => decide(c.id, false)} hitSlop={8} accessibilityRole="button">
+                <Text style={[s.small, { textDecorationLine: "underline" }]}>주인이 아닌 것 같아요 (요청 취소)</Text>
+              </Pressable>
             </>
           )}
         </View>
