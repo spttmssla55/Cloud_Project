@@ -9,6 +9,7 @@ import { apiDeleteNotices, apiLogin, apiSignup, apiLostFound, apiMe, apiReadNoti
 import { MOCK_ITEMS } from "./mock-data";
 import { loadSession, saveSession } from "./session";
 import { save as saveStored } from "./storage";
+import { notify } from "./dialog";
 import type { FoundItem, LostItem, Notice, SignupForm, User, MyClaimRow } from "./types";
 
 interface AppState {
@@ -99,7 +100,11 @@ export async function refreshMe() {
     set({ user: me.user, myItems: me.myItems, lost: me.lost, notices: me.notices, claims: me.claims ?? [], meError: "" });
   } catch (e) {
     const msg = String((e as Error).message);
-    if (msg.includes("로그인이 필요")) return logout(); // 토큰이 만료·위조
+    if (msg.includes("로그인이 필요")) return logout(); // 토큰이 만료(30일)·위조 → 다시 로그인
+    if (msg.includes("정지된 계정")) {
+      logout(); // 정지된 회원 → 바로 로그아웃
+      return notify("이용이 정지된 계정이에요", "문의는 운영자에게 해 주세요.");
+    }
     set({ meError: msg }); // 그 밖의 에러는 마이페이지에 보여 준다
   }
 }
