@@ -15,6 +15,19 @@ export function Thumb({ item, size = 88, uri }: { item: FoundItem; size?: number
   const box: ViewStyle & ImageStyle = size === "full" ? { width: "100%", aspectRatio: src ? 4 / 3 : 16 / 6 } : { width: size, height: size };
   const font = size === "full" ? 30 : Math.min(20, Math.max(13, Math.round((size as number) * 0.16)));
   const radius = size === "full" ? 0 : 10;
+  if (src && item.photoBlur) {
+    // 주인 확인 전: 흐리게 + 자물쇠 (사진 속 세부가 주인 확인의 답이라서)
+    const small = size !== "full" && (size as number) < 120;
+    return (
+      <View style={[box as ViewStyle, { borderRadius: radius, overflow: "hidden" }]}>
+        <Image source={{ uri: src }} blurRadius={small ? 6 : 14} style={[StyleSheet.absoluteFill, { transform: [{ scale: 1.15 }] }]} accessibilityLabel={`${item.fdPrdtNm} (흐린 사진)`} />
+        <View style={s.blurTag}>
+          <Icon name="lock" size={small ? 12 : 16} color="#fff" />
+          {!small && <Text style={s.blurText}>선명한 사진은 주인 확인 후</Text>}
+        </View>
+      </View>
+    );
+  }
   return src ? (
     <Image source={{ uri: src }} style={[box as ImageStyle, { borderRadius: radius }]} accessibilityLabel={item.fdPrdtNm} />
   ) : (
@@ -160,6 +173,8 @@ export function Chip({ label, on, onPress, disabled }: { label: string; on?: boo
 }
 
 export const s = StyleSheet.create({
+  blurTag: { position: "absolute", left: 8, bottom: 8, flexDirection: "row", alignItems: "center", gap: 5, backgroundColor: "rgba(15,23,42,0.6)", borderRadius: 8, paddingHorizontal: 7, paddingVertical: 4 },
+  blurText: { color: "#fff", fontSize: 12, fontWeight: "800" },
   thumbEmpty: { backgroundColor: C.paper2, alignItems: "center", justifyContent: "center", paddingHorizontal: 6 },
   thumbCat: { fontWeight: "800", color: C.sub, letterSpacing: -0.3 },
   badge: { borderRadius: 999, paddingHorizontal: 8, paddingVertical: 3 },

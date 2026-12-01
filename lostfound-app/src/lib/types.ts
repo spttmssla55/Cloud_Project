@@ -23,6 +23,7 @@ export interface FoundItem {
   clrNm?: string; // 색상명
   fdSbjt: string; // 게시제목
   fdFilePathImg?: string; // 사진 URL (없으면 기본 그림)
+  photoBlur?: boolean; // 사용자 제보 물건: 주인 확인 전이라 흐린 공개용 사진 (선명한 원본은 확인 후)
   depPlace: string; // 보관장소
   fdYmd: string; // 습득일자 YYYY-MM-DD
   status: Status;
@@ -176,7 +177,7 @@ export interface ChatRequest {
   state: ChatState;
   message: string;
   /** 앱: uri 는 휴대폰 안의 사진 위치, base64 는 서버(Lambda → Bedrock)로 보낼 사진 데이터 */
-  image?: { name: string; uri: string; base64?: string };
+  image?: { name: string; uri: string; base64?: string; thumb?: string }; // thumb: 아주 작게 줄인 사진 (목록에 흐리게 보여 줄 공개용)
   location?: { lat: number; lng: number; acc?: number; address?: string }; // "현재 위치예요" 를 누르면 (acc: 오차 m — 서버가 300m 넘으면 버림, address: 휴대폰이 바꿔 준 실제 주소)
   pickId?: string; // 찾기 결과 카드에서 [이거예요] 를 누른 습득물
 }

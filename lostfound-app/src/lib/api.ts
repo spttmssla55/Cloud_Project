@@ -131,7 +131,7 @@ export async function getItem(atcId: string, fdSn: string): Promise<FoundItemDet
 export async function sendChat(req: ChatRequest): Promise<ChatReply> {
   if (IS_MOCK) return mockChat(req);
   // 사진은 uri 가 아니라 base64 로 보낸다 (서버가 S3 에 저장하고 Bedrock 으로 분석)
-  const image = req.image?.base64 ? { name: req.image.name, base64: req.image.base64 } : undefined;
+  const image = req.image?.base64 ? { name: req.image.name, base64: req.image.base64, thumb: req.image.thumb } : undefined;
   return call<ChatReply>("/chat", { method: "POST", body: JSON.stringify({ ...req, image }) });
 }
 

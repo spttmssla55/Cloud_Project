@@ -150,7 +150,16 @@ export default function ChatScreen() {
       // 1024px 면 사진 알아보기엔 충분하고, AI 에 보내는 이미지 토큰이 1280px 보다 약 35% 적다 (비용)
       if (Math.max(a.width, a.height) > 1024) ctx.resize(a.width >= a.height ? { width: 1024 } : { height: 1024 });
       const small = await (await ctx.renderAsync()).saveAsync({ compress: 0.7, format: SaveFormat.JPEG, base64: true });
-      setPhoto({ name: "photo.jpg", uri: small.uri, base64: small.base64 ?? undefined });
+      // 공개용: 긴 변 40px 로 아주 작게 (목록·상세에서 흐리게만 보임. 선명한 원본은 AI 와 확인된 주인만)
+      let thumb: string | undefined;
+      try {
+        const t = ImageManipulator.manipulate(small.uri);
+        t.resize(a.width >= a.height ? { width: 40 } : { height: 40 });
+        thumb = (await (await t.renderAsync()).saveAsync({ compress: 0.6, format: SaveFormat.JPEG, base64: true })).base64 ?? undefined;
+      } catch {
+        thumb = undefined;
+      }
+      setPhoto({ name: "photo.jpg", uri: small.uri, base64: small.base64 ?? undefined, thumb });
     };
     if (Platform.OS === "ios") {
       ActionSheetIOS.showActionSheetWithOptions(
