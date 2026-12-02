@@ -67,12 +67,6 @@ export function ClaimBox({ item, reload }: { item: FoundItemDetail; reload: () =
   // 1) 이미 요청한 게 있으면 그 진행 상황
   if (mine && mine.status !== "못찾음") {
     if (mine.status === "찾음") return <Box tone="ok" title="찾은 물건이에요" text="다시 찾아서 다행이에요! 기록은 마이페이지 > 확인 요청에 남아 있어요." />;
-    if (!mine.released)
-      return (
-        <Box tone="wait" step={2} title="주운 분의 확인을 기다리고 있어요" text={`질문은 통과했어요. 안전을 위해 주운 분이 답을 한 번 더 확인해요.\n늦어도 ${mine.waitHours}시간 뒤에는 위치가 공개돼요. 알림으로 알려 드릴게요.`}>
-          <Button title="요청 취소" kind="line" onPress={() => act("cancel", "요청을 취소할까요?", "물건은 다시 목록에 보여요.", "취소하기")} />
-        </Box>
-      );
     return (
       <Box tone="ok" step={3} title="주인으로 확인됐어요" text="위에 정확한 위치와 지도가 열렸어요. 물건을 찾으면 아래 [찾았어요]를 눌러 주세요.">
         {onsite && <Text style={s.small}>이어폰은 현장에서 블루투스를 켜고 케이스를 열어 내 휴대폰에 연결되는지 확인하고 받으세요.</Text>}
@@ -93,7 +87,7 @@ export function ClaimBox({ item, reload }: { item: FoundItemDetail; reload: () =
       {!open && (
         <View style={s.intro}>
           <Text style={s.introTitle}>잃어버린 내 물건인가요?</Text>
-          <Text style={s.text}>{onsite ? "현장에서 내 휴대폰과 연결해 확인하면 받을 수 있어요." : "질문 하나에 답하고, 주운 분이 확인하면 위치를 알려 드려요."}</Text>
+          <Text style={s.text}>{onsite ? "현장에서 내 휴대폰과 연결해 확인하면 받을 수 있어요." : "질문에 답하고 AI가 주인으로 확인하면 바로 위치를 알려 드려요."}</Text>
         </View>
       )}
 {!open && (
@@ -130,7 +124,7 @@ export function ClaimBox({ item, reload }: { item: FoundItemDetail; reload: () =
             <TextInput value={answer} onChangeText={setAnswer} multiline placeholder="답을 적어 주세요" placeholderTextColor={C.faint} style={s.input} maxLength={300} />
           )}
           <Button title={busy ? "확인하는 중…" : onsite ? "현장 확인 요청하기" : "답 보내기"} disabled={busy} onPress={submit} />
-          <Text style={s.small}>한 물건에 2번까지 요청할 수 있어요. 통과하면 주운 분이 한 번 더 확인하고, 그다음 위치가 열려요.</Text>
+          <Text style={s.small}>2번 틀리면 10분 뒤에 다시 할 수 있어요. 통과하면 바로 위치가 열려요.</Text>
           <Button title="취소" kind="line" disabled={busy} onPress={() => setOpen(false)} />
         </View>
       )}
@@ -141,15 +135,6 @@ export function ClaimBox({ item, reload }: { item: FoundItemDetail; reload: () =
 /* ───── 올린 사람 ───── */
 export function FinderBox({ item, reload }: { item: FoundItemDetail; reload: () => void }) {
   if (!item.isReporter || !item.pendingClaims?.length) return null;
-  const decide = (id: string, ok: boolean) =>
-    ask(ok ? "주인이 맞나요?" : "주인이 아닌가요?", ok ? "주인에게 정확한 위치가 열려요." : "요청을 거절하고 물건을 다시 목록에 보여요.", ok ? "맞아요" : "아니에요", () =>
-      apiClaimAction({ claimId: id, action: "finder", ok })
-        .then((r) => {
-          notify(r.message.replace(/\*\*/g, ""));
-          (itemsChanged(), reload());
-        })
-        .catch(fail("처리하지 못했어요")),
-    );
   return (
     <View style={{ gap: 10, marginTop: 18 }}>
       <Text style={s.h2}>들어온 주인 확인 요청</Text>
@@ -173,19 +158,9 @@ export function FinderBox({ item, reload }: { item: FoundItemDetail; reload: () 
               {!!c.aiReason && <Text style={s.small}>{c.aiReason}</Text>}
             </>
           )}
-          {/* 예전 요청(AI 판단 전 방식)만 주운 사람이 직접 판단. AI 가 판단한 요청은 자동 */}
-          {c.finderOk === null && c.by !== "ai" && c.by !== "onsite" ? (
-            <View style={{ flexDirection: "row", gap: 8 }}>
-              <Button title="맞아요" style={{ flex: 1 }} onPress={() => decide(c.id, true)} />
-              <Button title="아니에요" kind="line" style={{ flex: 1 }} onPress={() => decide(c.id, false)} />
-            </View>
-          ) : (
-            <>
-              {c.by === "ai" && <Text style={s.small}>AI가 주인으로 확인해서 주인에게 위치가 공개됐어요.</Text>}
-              {/* 주운 분은 할 일 없음: 그 자리에 두고 갔을 수도 있어서 '전달 완료'는 주인만 ([찾았어요]) */}
-              <Text style={s.text}>주인이 찾아가서 [찾았어요]를 누르면 끝나요. 물건을 그 자리에 두셨다면 그대로 두셔도 돼요.</Text>
-            </>
-          )}
+          {c.by === "ai" && <Text style={s.small}>AI가 주인으로 확인해서 주인에게 위치가 공개됐어요.</Text>}
+          {/* 주운 분은 할 일 없음: 끝내기는 주인의 [찾았어요]만 */}
+          <Text style={s.text}>주인이 찾아가서 [찾았어요]를 누르면 끝나요. 물건을 그 자리에 두셨다면 그대로 두셔도 돼요.</Text>
         </View>
       ))}
     </View>

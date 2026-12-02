@@ -212,7 +212,6 @@ export interface Claim {
   claimer: { name: string; loginId: string }; // 제 물건이에요를 누른 사람
   reporter: string | null; // 처음 제보한 사람 닉네임
   item: FoundItem;
-  finderOk?: boolean | null;
   handedAt?: string | null;
   handedBy?: string | null;
   secret?: string;
@@ -227,8 +226,6 @@ export interface SignupForm {
   password: string;
   password2: string;
   emailToken?: string; // 이메일 인증을 마치면 받는 확인값 (실제 있는 메일로만 가입)
-  question?: string; // (예전 방식) 비밀번호 찾기 질문
-  answer?: string;
 }
 
 /** 챗봇에서 "잃어버렸어요"로 물어보면 저장되는 것 (DB: REQ#<사용자id>) */
@@ -261,9 +258,8 @@ export interface MyClaimRow {
   itemId: string;
   item: string;
   status: "대기" | "찾음" | "못찾음";
-  finderOk: boolean | null;
   at: string;
-  step: string; // 주운 분 확인 기다리는 중 / 위치 공개 · 받으러 가기 / 전달 완료 / 확인 안 됨
+  step: string; // 위치 공개 · 찾으러 가기 / 찾았어요 ✓ / 확인 안 됨
 }
 
 /** 상세 화면: 내 확인 요청 (주인이라는 사람) */
@@ -271,9 +267,6 @@ export interface ItemClaimState {
   id: string;
   status: "대기" | "찾음" | "못찾음";
   released: boolean; // 위치 공개됐나
-  finderOk: boolean | null;
-  code: string | null; // (없앰) 예전 인계 코드 — 늘 null
-  waitHours: number;
 }
 
 /** 상세 화면: 내가 올린 물건에 들어온 확인 요청 (주운 사람에게만) */
@@ -284,7 +277,6 @@ export interface PendingClaim {
   answer2: string;
   aiScore: number | null;
   aiReason: string;
-  finderOk: boolean | null;
   by: string;
   claimer: string;
   at: string;

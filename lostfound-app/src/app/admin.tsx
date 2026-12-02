@@ -96,8 +96,7 @@ function Dashboard({ stats, go, reload }: { stats: AdminStats | null; go: (t: Ta
   if (!stats) return <ActivityIndicator style={{ marginTop: 40 }} color={C.brand} />;
   const t = stats.totals;
   const todo: [string, number, Tab][] = [
-    ["처리할 확인 요청", t.claims_open, "claims"],
-    ["주운 분 답 기다리는 요청", t.claims_wait_finder, "claims"],
+    ["진행 중인 확인 요청 (자동)", t.claims_open, "claims"],
     ["처리할 신고", t.reports_open, "reports"],
   ];
   const boxes: [string, number][] = [
@@ -164,7 +163,7 @@ function ClaimsTab() {
     apiAdminClaims().then(setData).catch((e) => notify("불러오지 못했어요", (e as Error).message)).finally(() => setLoading(false));
   }, []);
   useEffect(load, [load]);
-  const act = (c: Claim, action: "approve" | "reject" | "complete" | "reopen" | "unlock", title: string) =>
+  const act = (c: Claim, action: "unlock", title: string) =>
     ask(title, `${c.item.clrNm ?? ""} ${c.item.fdPrdtNm} · ${c.claimer.name}`, "확인", () => run(admin.claimAction(c.id, action), load));
   if (!data) return <ActivityIndicator style={{ marginTop: 40 }} color={C.brand} />;
   return (
@@ -174,20 +173,14 @@ function ClaimsTab() {
       {data.waiting.map((c) => (
         <View key={c.id} style={st.card}>
           <ClaimHead c={c} />
-          <Text style={st.small}>
-            {c.finderOk === null ? "주운 분 확인 기다리는 중" : c.finderOk ? "주운 분이 맞다고 함 · 전달 대기" : "주운 분이 아니라고 함"}
-          </Text>
-          <View style={st.actions}>
-            {c.finderOk !== true && <Mini title="주인 맞음 (위치 공개)" kind="solid" onPress={() => act(c, "approve", "주인으로 인정할까요?")} />}
-            <Mini title="전달 완료" onPress={() => act(c, "complete", "전달 완료로 처리할까요?")} />
-            <Mini title="주인 아님" kind="danger" onPress={() => act(c, "reject", "주인이 아니라고 처리할까요?")} />
-          </View>
+          {/* 운영자가 손댈 것 없음: AI가 확인 → 주인이 [찾았어요] → 끝 (7일 지나면 자동 종료) */}
+          <Text style={st.small}>AI 확인 완료 · 주인이 찾으러 가는 중 (7일 안에 [찾았어요]가 없으면 자동 종료)</Text>
         </View>
       ))}
       <Text style={[st.h2, { marginTop: 12 }]}>최근 처리</Text>
       {data.done.length === 0 && <Empty text="처리한 요청이 없어요." />}
       {groupByItem(data.done).map((g) => (
-        <DoneGroup key={g[0].item.atcId} claims={g} onReopen={(c) => act(c, "reopen", "다시 진행 중으로 돌릴까요?")}
+        <DoneGroup key={g[0].item.atcId} claims={g}
                      onUnlock={(c) => act(c, "unlock", "이 사람이 바로 다시 답할 수 있게 풀어 줄까요?")} />
       ))}
     </Page>
@@ -207,11 +200,11 @@ function groupByItem(list: Claim[]): Claim[][] {
 
 const doneText = (c: Claim) =>
   c.status === "찾음"
-    ? `전달 완료${c.handedBy ? ` (${({ finder: "주운 분 코드 확인", owner: "주인이 받음", admin: "운영자" } as Record<string, string>)[c.handedBy] ?? c.handedBy})` : ""}`
-    : "확인 안 됨";
+    ? "주인 찾음"
+    : c.handedBy === "expired" ? "7일 지나 자동 종료" : c.handedBy === "moved" ? "경찰서로 이동" : "확인 안 됨";
 
-/** 최근 처리: 한 줄(물건 이름 · 몇 건 · 보기 · 다시 진행) → [보기]를 누르면 요청마다 자세히 */
-function DoneGroup({ claims, onReopen, onUnlock }: { claims: Claim[]; onReopen: (c: Claim) => void; onUnlock: (c: Claim) => void }) {
+/** 최근 처리: 한 줄(물건 이름 · 몇 건 · 보기) → [보기]를 누르면 요청마다 자세히 */
+function DoneGroup({ claims, onUnlock }: { claims: Claim[]; onUnlock: (c: Claim) => void }) {
   const [open, setOpen] = useState(false);
   const last = claims[0];
   const title = `${last.item.clrNm ?? ""} ${last.item.fdPrdtNm}`.trim();
@@ -233,7 +226,6 @@ function DoneGroup({ claims, onReopen, onUnlock }: { claims: Claim[]; onReopen: 
           </Text>
         </View>
         <Mini title={open ? "접기" : "보기"} onPress={() => setOpen(!open)} />
-        {claims.length === 1 && <Mini title="다시 진행" onPress={() => onReopen(last)} />}
         {/* 확인에 실패해서 막힌 사람 → 바로 다시 답할 수 있게 (10분 기다림·잠금 풀기) */}
         {last.status === "못찾음" && <Mini title="다시 시도 허용" onPress={() => onUnlock(last)} />}
       </View>
@@ -246,11 +238,6 @@ function DoneGroup({ claims, onReopen, onUnlock }: { claims: Claim[]; onReopen: 
               <Text style={st.small}>
                 {doneText(c)} · {c.resolvedAt ? timeText(c.resolvedAt) : ""}
               </Text>
-              {claims.length > 1 && (
-                <View style={st.actions}>
-                  <Mini title="이 요청 다시 진행" onPress={() => onReopen(c)} />
-                </View>
-              )}
             </View>
           ))}
           <Pressable onPress={() => openItem(last.item.atcId)} accessibilityRole="link">

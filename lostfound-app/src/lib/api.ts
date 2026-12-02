@@ -189,8 +189,8 @@ export const apiPushSubscribe = (subscription: unknown) =>
   call<{ ok: boolean }>("/me/push-subscription", { method: "POST", body: JSON.stringify({ subscription }) });
 export const apiPushTest = () => call<{ sent: number }>("/me/push-test", { method: "POST", body: "{}" });
 export const apiAdminStats = () => call<AdminStats>("/admin/stats");
-/** 확인 요청 뒤 단계: 주운 사람 확인(finder) · 전달 완료(handover) · 찾았어요(received) · 취소(cancel) */
-export const apiClaimAction = (b: { claimId: string; action: "finder" | "handover" | "received" | "cancel"; ok?: boolean }) =>
+/** 확인 요청 뒤 단계: 주인이 찾았어요(received) · 요청 취소(cancel) */
+export const apiClaimAction = (b: { claimId: string; action: "received" | "cancel" }) =>
   call<{ ok: boolean; message: string }>("/items/claim", { method: "POST", body: JSON.stringify(b) });
 /** 신고 */
 export type ReportReason = "fake" | "taken" | "wrong_place" | "other";
@@ -201,7 +201,7 @@ const post = <T,>(path: string, b: unknown) => call<T>(path, { method: "POST", b
 const qs = (o: Record<string, string | number | undefined>) =>
   Object.entries(o).filter(([, v]) => v !== undefined && v !== "").map(([k, v]) => `${k}=${encodeURIComponent(String(v))}`).join("&");
 export const admin = {
-  claimAction: (id: string, action: "approve" | "reject" | "complete" | "reopen" | "unlock") => post<{ ok: boolean; logId: number }>("/admin/claims/action", { id, action }),
+  claimAction: (id: string, action: "unlock") => post<{ ok: boolean; logId: number }>("/admin/claims/action", { id, action }),
   items: (o: { q?: string; status?: string; source?: string; page?: number }) => call<{ items: AdminItemRow[]; hasMore: boolean }>(`/admin/items?${qs(o)}`),
   itemAction: (id: string, action: "hide" | "unhide" | "delete" | "restore") => post<{ ok: boolean; logId: number }>("/admin/items/action", { id, action }),
   reports: (status = "접수") => call<{ reports: AdminReport[] }>(`/admin/reports?${qs({ status })}`),
