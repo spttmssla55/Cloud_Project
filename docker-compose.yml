@@ -1,0 +1,11 @@
+services:
+  web:
+    build:
+      context: .
+      args:
+        EXPO_PUBLIC_API_URL: ${EXPO_PUBLIC_API_URL}
+    image: spttmssla55/dasichatgi:1.0
+    container_name: dasichatgi-web
+    ports:
+      - "8080:80"
+    restart: unless-stopped
